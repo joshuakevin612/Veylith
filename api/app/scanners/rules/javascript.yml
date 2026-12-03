@@ -1,0 +1,31 @@
+- id: js-inner-html
+  severity: medium
+  title: HTML written from a value with innerHTML
+  pattern: '\.(?:inner|outer)HTML\s{0,5}\+?=(?!=)(?!\s{0,5}(?:''[^'']{0,500}''|"[^"]{0,500}")\s{0,5};?\s{0,5}$)'
+  remediation: Use textContent, or sanitise the HTML first.
+- id: js-dangerously-set-inner-html
+  severity: medium
+  title: dangerouslySetInnerHTML renders raw HTML
+  pattern: 'dangerouslySetInnerHTML\s{0,5}[=:]'
+  remediation: Render the value as text, or sanitise it first.
+- id: js-eval
+  severity: high
+  title: eval() or new Function() runs a string as code
+  pattern: '(?<![\w.$])(?:eval|new\s{1,5}Function)\s{0,5}\((?!\s{0,5}\))'
+  remediation: Replace dynamic code execution with JSON.parse or a fixed set of functions.
+- id: js-document-write
+  severity: low
+  title: document.write can inject markup
+  pattern: '\bdocument\.write(?:ln)?\s{0,5}\('
+  remediation: Create elements with DOM methods and set textContent.
+- id: js-command-injection
+  severity: critical
+  title: Shell command built from a value
+  requires: child_process
+  pattern: '\bexec(?:Sync)?\s{0,5}\(\s{0,5}(?:`[^`]{0,300}\$\{|[^,)]{0,200}[''"`]\s{0,5}\+)'
+  remediation: Use execFile or spawn with an argument list instead of a command string.
+- id: js-sql-injection
+  severity: high
+  title: SQL query built with a template string
+  pattern: '`[^`]{0,100}\b(?:SELECT\b[^`]{0,200}\bFROM|INSERT\s{1,5}INTO|UPDATE\b[^`]{0,100}\bSET|DELETE\s{1,5}FROM)\b[^`]{0,200}\$\{'
+  remediation: Use parameterised queries instead of putting values into the SQL text.

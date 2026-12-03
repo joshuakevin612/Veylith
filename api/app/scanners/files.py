@@ -58,30 +58,41 @@ def _is_minified(name: str, text: str) -> bool:
     return False
 
 
-def iter_text_files(repo_dir: Path) -> Iterator[TextFile]:
-    """Yield readable source files in a stable order, skipping noise and binaries."""
+def walk_files(repo_dir: Path, max_bytes: int) -> Iterator[tuple[Path, str]]:
+    """Yield (full path, repo-relative path) for regular files, in a stable order."""
     for root, dirs, names in os.walk(repo_dir, followlinks=False):
         dirs[:] = sorted(
             d for d in dirs if d not in SKIP_DIRS and not os.path.isjunction(os.path.join(root, d))
         )
         for name in sorted(names):
-            if name in LOCKFILES:
-                continue
             full = Path(root) / name
             try:
-                if full.is_symlink() or not full.is_file():
+                if full.is_symlink() or not full.is_file() or full.stat().st_size > max_bytes:
                     continue
-                if full.stat().st_size > MAX_FILE_BYTES:
-                    continue
-                data = full.read_bytes()
             except OSError:
-                continue
-            if b"\0" in data[:8192]:
-                continue
-            text = data.decode("utf-8-sig", errors="replace")
-            if _is_minified(name, text):
                 continue
             relative = full.relative_to(repo_dir).as_posix()
             # File names need not be valid Unicode, but a finding has to be.
-            safe_path = relative.encode("utf-8", "replace").decode("utf-8")
-            yield TextFile(path=safe_path, name=name, text=text)
+            yield full, relative.encode("utf-8", "replace").decode("utf-8")
+
+
+def read_text(full: Path) -> str | None:
+    """Return the file's text, or None if it is unreadable or binary."""
+    try:
+        data = full.read_bytes()
+    except OSError:
+        return None
+    if b"\0" in data[:8192]:
+        return None
+    return data.decode("utf-8-sig", errors="replace")
+
+
+def iter_text_files(repo_dir: Path) -> Iterator[TextFile]:
+    """Yield readable source files, skipping noise and binaries."""
+    for full, relative in walk_files(repo_dir, MAX_FILE_BYTES):
+        if full.name in LOCKFILES:
+            continue
+        text = read_text(full)
+        if text is None or _is_minified(full.name, text):
+            continue
+        yield TextFile(path=relative, name=full.name, text=text)
