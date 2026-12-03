@@ -3,14 +3,11 @@
 For Dev A and Dev A's AI agent. Dev B's scanners and dashboard are written; deployment and
 the switch to the real API wait for the platform side. Delete items here as they are done.
 
-## Pull requests and merge order
+## Pull requests
 
-1. `b/secrets-scanner` (secrets scanner, `npm run typecheck` now runs `next typegen` first)
-2. `b/deps-sast-scanners` (dependency and SAST scanners), stacked on 1
-3. `b/dashboard` (dashboard on mock data), stacked on 1
-
-2 and 3 target `b/secrets-scanner`. After 1 is squash-merged, retarget them to `main` and
-merge `main` into each; if files added in 1 conflict, keep the branch's version.
+Dev B's work arrives in pull requests 1 (secrets scanner; `npm run typecheck` now runs
+`next typegen` first), 3 (dependency and SAST scanners) and 4 (dashboard on mock data).
+They were merged without a Dev A review, so please skim them.
 
 ## Worker (`worker.py`, `services/tarball.py`)
 
@@ -27,7 +24,7 @@ merge `main` into each; if files added in 1 conflict, keep the branch's version.
 ## API contract needed (proposal)
 
 `openapi.json` only has `/api/health`, so the dashboard uses hand-written types in
-`web/lib/api/contract-draft.ts` (on `b/dashboard`). Please turn them into Pydantic response
+`web/lib/api/contract-draft.ts`. Please turn them into Pydantic response
 models, or say what should differ, in a contract PR. Behaviour the dashboard assumes:
 
 - `GET /api/repos/{id}/scans`: newest first.
