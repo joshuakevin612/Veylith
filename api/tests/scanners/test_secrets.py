@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -35,7 +37,8 @@ def test_no_raw_secret_in_any_finding(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("rule_id", "line"),
     [
-        ("private-key", "-----BEGIN " + "OPENSSH PRIVATE KEY-----"),
+        ("private-key", "-----BEGIN " + "OPENSSH PRIVATE KEY-----\n" + RANDOM),
+        ("private-key", '{"k": "-----BEGIN ' + "PRIVATE KEY-----\\n" + RANDOM + '"}'),
         ("aws-access-key-id", "id = " + demo.AWS_KEY_ID),
         ("aws-secret-access-key", "AWS_SECRET_ACCESS_KEY=" + demo.AWS_SECRET),
         ("github-token", "t = '" + demo.GITHUB_TOKEN + "'"),
@@ -61,7 +64,18 @@ def test_rule_positive(tmp_path: Path, rule_id: str, line: str) -> None:
 @pytest.mark.parametrize(
     "line",
     [
-        "-----BEGIN " + "PUBLIC KEY-----",
+        "-----BEGIN " + "PUBLIC KEY-----\n" + RANDOM,
+        'HEADER = "-----BEGIN ' + 'RSA PRIVATE KEY-----"',
+        "id = " + "AKIA" + "IOSFODNN7" + "EXAMPLE",
+        'tokenizer = "bert-base-uncased"',
+        'password = "{settings.db_password}"',
+        'secret_arn = "arn:aws:secretsmanager:eu"',
+        '"passwordRequired": "Required"',
+        '"passwordConfirmation": "password_confirmation"',
+        'SCRIPT_TOKEN = "SCRIPT_FILENAME"',
+        "postgres://postgres:postgres@postgres/app",
+        "postgresql://scott:tiger@server.test/app",
+        "redis://:devpass1@0.0.0.0:6379",
         "id = AKIA_NOT_LONG_ENOUGH",
         "t = 'ghp_" + "short'",
         'password = "changeme123"',
@@ -128,3 +142,90 @@ def test_fingerprint_survives_moving_lines(tmp_path: Path) -> None:
 def test_redact_never_shows_more_than_half() -> None:
     assert redact("abcdefgh", 6, 4) == "********"
     assert redact("abcdefghijklmnopqrst", 4, 4) == "abcd…qrst"
+
+
+def test_odd_file_name_does_not_crash_the_scan(tmp_path: Path) -> None:
+    try:
+        (tmp_path / "a\udc80.py").write_text(demo.GITHUB_TOKEN, encoding="utf-8")
+    except (OSError, UnicodeError):
+        pytest.skip("this file system rejects the name")
+    assert rules(SecretsScanner().scan(tmp_path)) == ["github-token"]
+
+
+def test_one_failing_file_does_not_hide_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = SecretsScanner._scan_file
+
+    def flaky(self, file):
+        if file.name == "a.py":
+            raise ValueError("boom")
+        return original(self, file)
+
+    monkeypatch.setattr(SecretsScanner, "_scan_file", flaky)
+    (tmp_path / "a.py").write_text(demo.GITHUB_TOKEN, encoding="utf-8")
+    (tmp_path / "b.py").write_text(demo.GITHUB_TOKEN, encoding="utf-8")
+    assert [f.file_path for f in SecretsScanner().scan(tmp_path)] == ["b.py"]
+
+
+@pytest.mark.parametrize("unit", ["token_", "password", "a.", RANDOM])
+def test_crafted_input_is_scanned_quickly(tmp_path: Path, unit: str) -> None:
+    line = (unit * 5000)[:4999]
+    started = time.perf_counter()
+    scan_text(tmp_path, (line + "\n") * 190)
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("name", "line"),
+    [
+        ("app.py", demo.GITHUB_TOKEN + '_token = "' + demo.DB_PASSWORD + '"'),
+        ("app.py", '{"' + RANDOM[:32] + '": "' + RANDOM[8:] + '"}'),
+        (".env", demo.AWS_KEY_ID + "_SECRET=" + demo.DB_PASSWORD),
+    ],
+)
+def test_secret_inside_a_name_is_masked(tmp_path: Path, name: str, line: str) -> None:
+    findings = scan_text(tmp_path, line, name)
+    assert findings
+    for finding in findings:
+        for piece in (demo.GITHUB_TOKEN[4:24], RANDOM[:20], demo.AWS_KEY_ID):
+            assert piece not in finding.snippet
+
+
+def test_repeated_findings_get_distinct_fingerprints(tmp_path: Path) -> None:
+    content = f'password = "{demo.DB_PASSWORD}"\npassword = "{demo.DB_PASSWORD}zz"\n'
+    findings = scan_text(tmp_path, content)
+    assert len({f.fingerprint for f in findings}) == 2
+
+
+@pytest.mark.parametrize(
+    ("content", "line"),
+    [
+        (" " * 6000 + demo.GITHUB_TOKEN, 1),
+        ("x = 1\r" * 1200 + demo.GITHUB_TOKEN, 1201),
+        ("x = 1\r\n" + demo.GITHUB_TOKEN, 2),
+    ],
+    ids=["long-line", "cr-endings", "crlf-endings"],
+)
+def test_long_lines_and_line_endings(tmp_path: Path, content: str, line: int) -> None:
+    (tmp_path / "app.py").write_bytes(content.encode())
+    found = [(f.rule_id, f.line) for f in SecretsScanner().scan(tmp_path)]
+    assert found == [("github-token", line)]
+
+
+def test_envrc_is_an_env_file(tmp_path: Path) -> None:
+    line = "export API_TOKEN=" + demo.DB_PASSWORD
+    assert rules(scan_text(tmp_path, line, ".envrc")) == ["env-file-secret"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="junctions only exist on Windows")
+def test_junctions_are_not_followed(tmp_path: Path) -> None:
+    import _winapi
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text(demo.GITHUB_TOKEN, encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _winapi.CreateJunction(str(outside), str(repo / "j"))
+    assert SecretsScanner().scan(repo) == []

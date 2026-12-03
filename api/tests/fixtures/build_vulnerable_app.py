@@ -34,7 +34,7 @@ FILES: dict[str, str] = {
         f'const maps = "{GOOGLE_KEY}";\n'
     ),
     ".env": f"ADMIN_PASSWORD={DB_PASSWORD}\n",
-    "deploy/id_rsa": f"{KEY_HEADER}\nnot-a-real-key\n",
+    "deploy/id_rsa": f"{KEY_HEADER}\n{ALPHABET}\n",
 }
 
 # (file, line, rule) for every planted secret.
