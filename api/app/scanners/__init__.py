@@ -1,9 +1,10 @@
 from pathlib import Path
 
 from app.scanners.base import Finding, Scanner
+from app.scanners.secrets import SecretsScanner
 
 # Dev B registers each scanner here as it is built (secrets, deps, sast).
-SCANNERS: list[Scanner] = []
+SCANNERS: list[Scanner] = [SecretsScanner()]
 
 
 def run_scan(repo_dir: Path) -> list[Finding]:
