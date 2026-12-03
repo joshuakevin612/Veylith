@@ -322,6 +322,24 @@ def _scan_line(line: str, next_lines: list[str], env_file: bool) -> Iterator[tup
         yield rule, f"{name}: {shown}" if name else shown
 
 
+_QUOTED_BLOB = re.compile(r"""(["'`])[^"'`\s]{8,}\1""")
+
+
+def redact_line(line: str, limit: int = 200) -> str:
+    """Make a source line safe to store: used by scanners that quote code."""
+    line = line.strip()[:LONG_LINE]
+    claimed: list[tuple[int, int, str]] = []
+    for rule in RULES:
+        for match in rule.pattern.finditer(line):
+            start, end = match.span("secret")
+            if not any(start < e and s < end for s, e, _ in claimed):
+                claimed.append((start, end, MASK))
+    for start, end, mask in sorted(claimed, reverse=True):
+        line = line[:start] + mask + line[end:]
+    # Mask other unbroken string literals too, in case one is an unrecognised secret.
+    return _QUOTED_BLOB.sub(lambda m: m[1] + MASK + m[1], line)[:limit]
+
+
 class SecretsScanner:
     name: ScannerName = "secrets"
 

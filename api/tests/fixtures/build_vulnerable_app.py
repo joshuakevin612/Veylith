@@ -35,6 +35,9 @@ FILES: dict[str, str] = {
     ),
     ".env": f"ADMIN_PASSWORD={DB_PASSWORD}\n",
     "deploy/id_rsa": f"{KEY_HEADER}\n{ALPHABET}\n",
+    "requirements.txt": "requests==2.19.0\n",
+    "app/views.py": "def run(request):\n    return eval(request.args['q'])\n",
+    "web/render.js": "document.body.innerHTML = location.hash;\n",
 }
 
 # (file, line, rule) for every planted secret.
@@ -48,6 +51,9 @@ EXPECTED: set[tuple[str, int, str]] = {
     ("web/payments.js", 3, "google-api-key"),
     (".env", 1, "env-file-secret"),
     ("deploy/id_rsa", 1, "private-key"),
+    ("requirements.txt", 1, "GHSA-demo"),
+    ("app/views.py", 2, "py-eval"),
+    ("web/render.js", 1, "js-inner-html"),
 }
 
 RAW_SECRETS = [
