@@ -101,3 +101,14 @@ def test_inactive_repo_is_rejected(client: TestClient, db: Session) -> None:
     repo.active = False
     db.commit()
     assert _send(client, _push()).status_code == 401
+
+
+def test_webhook_rate_limit(client: TestClient, db: Session, monkeypatch) -> None:
+    from app.services.ratelimit import webhook_limiter
+
+    monkeypatch.setattr(webhook_limiter, "limit", 3)
+    _setup(db)
+    codes = [
+        _send(client, {"zen": "x"}, event="ping", delivery=f"d{i}").status_code for i in range(4)
+    ]
+    assert codes == [202, 202, 202, 429]

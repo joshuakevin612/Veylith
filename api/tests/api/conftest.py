@@ -38,6 +38,9 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services import catchup
 
     catchup._last_checked.clear()
+    from app.services.ratelimit import webhook_limiter
+
+    webhook_limiter.reset()
 
 
 @pytest.fixture

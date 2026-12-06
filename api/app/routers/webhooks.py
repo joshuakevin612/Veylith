@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Repository, WebhookDelivery
 from app.security import decrypt, verify_github_signature
+from app.services.ratelimit import webhook_limiter
 from app.services.scans import queue_scan
 
 router = APIRouter(tags=["webhooks"])
@@ -38,9 +39,15 @@ def _reject() -> HTTPException:
     "/webhooks/github",
     response_model=WebhookAck,
     status_code=202,
-    responses={401: {"description": "Bad or missing signature"}},
+    responses={
+        401: {"description": "Bad or missing signature"},
+        429: {"description": "Too many deliveries"},
+    },
 )
 async def github_webhook(request: Request, db: Session = Depends(get_db)) -> WebhookAck:
+    client = request.client.host if request.client else "unknown"
+    if not webhook_limiter.allow(client):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests")
     hook_id = request.headers.get("x-github-hook-id", "")
     signature = request.headers.get("x-hub-signature-256")
     if not hook_id.isdigit():
