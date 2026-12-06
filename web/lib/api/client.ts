@@ -1,4 +1,4 @@
-import type { Finding, Repo, Scan, Summary, TrendPoint } from "./contract-draft";
+import type { Finding, Repo, Scan, Summary, TrendPoint } from "./types";
 import { mockRequest } from "./mocks";
 
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";

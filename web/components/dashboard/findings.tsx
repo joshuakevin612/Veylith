@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { Finding, FindingState, ScannerName, Severity } from "@/lib/api/contract-draft";
+import type { Finding, FindingState, ScannerName, Severity } from "@/lib/api/types";
 
 import { CARD, MUTED, Notice, SEVERITIES, SeverityBadge } from "./ui";
 

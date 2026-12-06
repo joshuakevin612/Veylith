@@ -1,4 +1,4 @@
-import type { TrendPoint } from "@/lib/api/contract-draft";
+import type { TrendPoint } from "@/lib/api/types";
 
 import { CARD, MUTED } from "./ui";
 

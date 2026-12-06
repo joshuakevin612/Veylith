@@ -1,5 +1,5 @@
 /** In-memory fixtures used when NEXT_PUBLIC_USE_MOCKS=1. No real data or credentials. */
-import type { Counts, Finding, Repo, Scan, Severity, TrendPoint } from "../contract-draft";
+import type { Counts, Finding, Repo, Scan, Severity, TrendPoint } from "../types";
 
 const MOCK_SCAN_MS = 7000;
 

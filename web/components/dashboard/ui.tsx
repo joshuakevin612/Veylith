@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ApiError } from "@/lib/api/client";
-import type { Counts, Severity } from "@/lib/api/contract-draft";
+import type { Counts, Severity } from "@/lib/api/types";
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
