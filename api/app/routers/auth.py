@@ -1,36 +1,116 @@
-"""GitHub OAuth sign-in and the current user. Owner: Dev A.
+"""GitHub OAuth sign-in and the current user. Owner: Dev A."""
 
-Endpoints are declared here so the contract (openapi.json) is complete; the OAuth flow
-itself lands in a later PR.
-"""
+import logging
 
-from fastapi import APIRouter
+import httpx
+from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.routers._contract import UNAUTHORIZED, not_implemented
+from app.config import get_settings
+from app.db import get_db
+from app.models import User
+from app.routers._contract import UNAUTHORIZED
 from app.schemas import Me
+from app.security import (
+    SESSION_COOKIE,
+    SESSION_DAYS,
+    STATE_COOKIE,
+    cookie_is_secure,
+    create_session,
+    current_user,
+    encrypt,
+    new_state,
+    states_match,
+)
+from app.services import github
 
 router = APIRouter(tags=["auth"])
+log = logging.getLogger(__name__)
+
+STATE_MAX_AGE = 600
+
+
+def _callback_url() -> str:
+    # The browser reaches the API through the Next.js rewrite, so the cookie stays first-party.
+    return f"{get_settings().web_url}/api/auth/github/callback"
 
 
 @router.get("/auth/github/login", status_code=307, response_class=RedirectResponse)
 def github_login() -> RedirectResponse:
     """Redirect to GitHub's consent screen."""
-    raise not_implemented()
+    state = new_state()
+    url = github.authorize_url(get_settings().github_client_id, _callback_url(), state)
+    response = RedirectResponse(url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+    response.set_cookie(
+        STATE_COOKIE,
+        state,
+        max_age=STATE_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        secure=cookie_is_secure(),
+        path="/api/auth/github",
+    )
+    return response
+
+
+def _fail(reason: str) -> RedirectResponse:
+    log.warning("GitHub sign-in failed: %s", reason)
+    response = RedirectResponse(
+        f"{get_settings().web_url}/?error=signin", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+    )
+    response.delete_cookie(STATE_COOKIE, path="/api/auth/github")
+    return response
 
 
 @router.get("/auth/github/callback", status_code=307, response_class=RedirectResponse)
-def github_callback(code: str, state: str) -> RedirectResponse:
+def github_callback(
+    code: str, state: str, request: Request, db: Session = Depends(get_db)
+) -> RedirectResponse:
     """Finish OAuth, set the session cookie, redirect to /dashboard."""
-    raise not_implemented()
+    if not states_match(request.cookies.get(STATE_COOKIE), state):
+        return _fail("state mismatch")
+    settings = get_settings()
+    try:
+        token = github.exchange_code(
+            settings.github_client_id, settings.github_client_secret, code, _callback_url()
+        )
+        profile = github.get_user(token)
+    except (github.GitHubError, httpx.HTTPError) as exc:
+        return _fail(type(exc).__name__ if isinstance(exc, httpx.HTTPError) else str(exc))
+
+    user = db.scalar(select(User).where(User.github_id == profile.id))
+    if user is None:
+        user = User(github_id=profile.id, login=profile.login, access_token="")
+        db.add(user)
+    user.login = profile.login
+    user.avatar_url = profile.avatar_url
+    user.access_token = encrypt(token)
+    db.commit()
+
+    response = RedirectResponse(
+        f"{settings.web_url}/dashboard", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+    )
+    response.delete_cookie(STATE_COOKIE, path="/api/auth/github")
+    response.set_cookie(
+        SESSION_COOKIE,
+        create_session(user.id),
+        max_age=SESSION_DAYS * 24 * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=cookie_is_secure(),
+        path="/",
+    )
+    return response
 
 
 @router.post("/auth/logout", status_code=204)
-def logout() -> None:
+def logout(response: Response) -> None:
     """Clear the session cookie."""
-    raise not_implemented()
+    response.delete_cookie(SESSION_COOKIE, path="/")
 
 
 @router.get("/me", response_model=Me, responses=UNAUTHORIZED)
-def me() -> Me:
-    raise not_implemented()
+def me(user: User = Depends(current_user)) -> Me:
+    return Me(id=user.id, login=user.login, avatar_url=user.avatar_url)
