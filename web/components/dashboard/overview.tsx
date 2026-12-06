@@ -17,7 +17,9 @@ export function Overview() {
   if (repos.length === 0) {
     return (
       <Notice title="No repositories yet">
-        <p className={MUTED}>Connect a repository to see its scan results here.</p>
+        <p className={MUTED}>
+          <Link href="/connect" className="underline">Connect a repository</Link> to see its scan results here.
+        </p>
       </Notice>
     );
   }
