@@ -58,7 +58,8 @@ def github_login() -> RedirectResponse:
 def _fail(reason: str) -> RedirectResponse:
     log.warning("GitHub sign-in failed: %s", reason)
     response = RedirectResponse(
-        f"{get_settings().web_url}/?error=signin", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+        f"{get_settings().web_url}/login?error=signin",
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
     )
     response.delete_cookie(STATE_COOKIE, path="/api/auth/github")
     return response

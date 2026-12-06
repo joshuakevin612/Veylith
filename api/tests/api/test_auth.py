@@ -58,14 +58,14 @@ def test_callback_creates_user_and_session(
 def test_callback_rejects_wrong_state(client: TestClient, db: Session, fake_github: None) -> None:
     _login(client)
     response = client.get("/api/auth/github/callback?code=abc&state=forged")
-    assert response.headers["location"].endswith("/?error=signin")
+    assert response.headers["location"].endswith("/login?error=signin")
     assert db.scalar(select(User)) is None
     assert client.get("/api/me").status_code == 401
 
 
 def test_callback_rejects_missing_state_cookie(client: TestClient, fake_github: None) -> None:
     response = client.get("/api/auth/github/callback?code=abc&state=anything")
-    assert response.headers["location"].endswith("/?error=signin")
+    assert response.headers["location"].endswith("/login?error=signin")
 
 
 def test_second_sign_in_updates_same_user(
