@@ -88,9 +88,9 @@ responsive polish.
 
 ### 7. Open Dev A branches
 
-- `a/handoff-docs`: this file and the closed-out `HANDOFF_FOR_DEV_A.md`.
-- `a/health-head`: `/api/health` also answers `HEAD` (free uptime monitors use it). Optional;
-  the keyword monitor already works without it.
+- `a/handoff-docs`: this file.
+- `a/health-head` (PR #14): `/api/health` also answers `HEAD` (free uptime monitors use it).
+  Optional; the keyword monitor already works without it.
 
 ## Good to know
 
