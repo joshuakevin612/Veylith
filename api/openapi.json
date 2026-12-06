@@ -499,6 +499,19 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WebhookAck": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WebhookAck",
+        "type": "object"
       }
     }
   },
@@ -736,6 +749,9 @@
           "401": {
             "description": "Not signed in"
           },
+          "403": {
+            "description": "No admin rights on the repository"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -755,7 +771,7 @@
     },
     "/api/repos/{repo_id}": {
       "delete": {
-        "description": "Remove the webhook and stop monitoring.",
+        "description": "Remove the webhook and stop monitoring. Scan history is kept.",
         "operationId": "disconnect_repo_api_repos__repo_id__delete",
         "parameters": [
           {
@@ -1158,6 +1174,30 @@
         "summary": "Get Scan",
         "tags": [
           "scans"
+        ]
+      }
+    },
+    "/api/webhooks/github": {
+      "post": {
+        "operationId": "github_webhook_api_webhooks_github_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bad or missing signature"
+          }
+        },
+        "summary": "Github Webhook",
+        "tags": [
+          "webhooks"
         ]
       }
     }

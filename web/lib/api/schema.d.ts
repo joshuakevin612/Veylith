@@ -172,7 +172,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect Repo
-         * @description Remove the webhook and stop monitoring.
+         * @description Remove the webhook and stop monitoring. Scan history is kept.
          */
         delete: operations["disconnect_repo_api_repos__repo_id__delete"];
         options?: never;
@@ -271,6 +271,23 @@ export interface paths {
         get: operations["get_scan_api_scans__scan_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhooks/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Github Webhook */
+        post: operations["github_webhook_api_webhooks_github_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -484,6 +501,11 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WebhookAck */
+        WebhookAck: {
+            /** Status */
+            status: string;
         };
     };
     responses: never;
@@ -712,6 +734,13 @@ export interface operations {
             };
             /** @description Not signed in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No admin rights on the repository */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1042,6 +1071,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    github_webhook_api_webhooks_github_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description Bad or missing signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

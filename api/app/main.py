@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import auth, dashboard, github, health, repos, scans
+from app.routers import auth, dashboard, github, health, repos, scans, webhooks
 
 app = FastAPI(title="Veylith API", version="0.1.0")
 
@@ -12,3 +12,4 @@ app.include_router(github.router, prefix="/api")
 app.include_router(health.router, prefix="/api")
 app.include_router(repos.router, prefix="/api")
 app.include_router(scans.router, prefix="/api")
+app.include_router(webhooks.router, prefix="/api")
