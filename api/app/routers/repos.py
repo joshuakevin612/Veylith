@@ -1,0 +1,185 @@
+"""Monitored repositories: connect, list, disconnect. Owner: Dev A."""
+
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db import get_db
+from app.models import Finding as FindingRow
+from app.models import Repository, User
+from app.models import Scan as ScanRow
+from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
+from app.schemas import ConnectRepo, Finding, Repo, TrendPoint
+from app.schemas.api import FindingState, ScannerName, Severity
+from app.security import current_user, decrypt, encrypt
+from app.services import github
+from app.services.catchup import catch_up
+from app.services.scans import counts_of, latest_scan, queue_scan, repo_out
+
+router = APIRouter(tags=["repos"])
+
+
+def _webhook_url() -> str:
+    url = get_settings().webhook_url
+    if not url:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "WEBHOOK_URL is not configured")
+    return url
+
+
+@router.get("/repos", response_model=list[Repo], responses=UNAUTHORIZED)
+def list_repos(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[Repo]:
+    repos = db.scalars(
+        select(Repository)
+        .where(Repository.user_id == user.id, Repository.active.is_(True))
+        .order_by(Repository.full_name)
+    )
+    repos = list(repos)
+    catch_up(db, user, repos)
+    return [repo_out(db, r) for r in repos]
+
+
+@router.post(
+    "/repos",
+    response_model=Repo,
+    status_code=201,
+    responses={**UNAUTHORIZED, 403: {"description": "No admin rights on the repository"}},
+)
+def connect_repo(
+    body: ConnectRepo, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> Repo:
+    """Install the webhook and queue an initial scan."""
+    hook_url = _webhook_url()
+    token = decrypt(user.access_token)
+    gh = call_github(github.get_repo, token, body.github_repo_id)
+    if not gh.admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You need admin rights on this repository")
+
+    repo = db.scalar(
+        select(Repository).where(Repository.user_id == user.id, Repository.github_repo_id == gh.id)
+    )
+    if repo is not None and repo.active:
+        return repo_out(db, repo)
+
+    secret = secrets.token_hex(32)
+    hook_id = call_github(github.create_push_hook, token, gh.full_name, hook_url, secret)
+    if repo is None:
+        repo = Repository(user_id=user.id, github_repo_id=gh.id, webhook_secret="")
+        db.add(repo)
+    repo.full_name = gh.full_name
+    repo.default_branch = gh.default_branch
+    repo.webhook_id = hook_id
+    repo.webhook_secret = encrypt(secret)
+    repo.active = True
+    db.flush()
+
+    try:
+        sha = github.branch_head(token, gh.full_name, gh.default_branch)
+    except github.GitHubError:
+        sha = None  # empty repository: the first push will queue a scan
+    if sha:
+        queue_scan(db, repo, sha, gh.default_branch, "initial")
+    db.commit()
+    return repo_out(db, repo)
+
+
+@router.get("/repos/{repo_id}", response_model=Repo, responses={**UNAUTHORIZED, **NOT_FOUND})
+def get_repo(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> Repo:
+    return repo_out(db, owned_repo(db, user, repo_id))
+
+
+@router.delete("/repos/{repo_id}", status_code=204, responses={**UNAUTHORIZED, **NOT_FOUND})
+def disconnect_repo(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> None:
+    """Remove the webhook and stop monitoring. Scan history is kept."""
+    repo = owned_repo(db, user, repo_id)
+    if repo.webhook_id is not None:
+        call_github(github.delete_hook, decrypt(user.access_token), repo.full_name, repo.webhook_id)
+    repo.webhook_id = None
+    repo.active = False
+    db.commit()
+
+
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+@router.get(
+    "/repos/{repo_id}/findings",
+    response_model=list[Finding],
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def list_findings(
+    repo_id: int,
+    severity: Severity | None = None,
+    scanner: ScannerName | None = None,
+    state: FindingState | None = None,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[Finding]:
+    """Findings of the latest finished scan, including fixed ones. Filters are optional."""
+    repo = owned_repo(db, user, repo_id)
+    done = latest_scan(db, repo.id, done_only=True)
+    if done is None:
+        return []
+    query = select(FindingRow).where(FindingRow.scan_id == done.id)
+    if severity:
+        query = query.where(FindingRow.severity == severity)
+    if scanner:
+        query = query.where(FindingRow.scanner == scanner)
+    if state:
+        query = query.where(FindingRow.state == state)
+    rows = sorted(
+        db.scalars(query),
+        key=lambda f: (f.state == "fixed", SEVERITY_ORDER[f.severity], f.file_path, f.line or 0),
+    )
+    return [
+        Finding(
+            id=f.id,
+            scan_id=f.scan_id,
+            repository_id=f.repository_id,
+            scanner=f.scanner,
+            rule_id=f.rule_id,
+            severity=f.severity,
+            title=f.title,
+            file_path=f.file_path,
+            line=f.line,
+            snippet=f.snippet,
+            remediation=f.remediation,
+            fingerprint=f.fingerprint,
+            state=f.state,
+        )
+        for f in rows
+    ]
+
+
+@router.get(
+    "/repos/{repo_id}/trends",
+    response_model=list[TrendPoint],
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def list_trends(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> list[TrendPoint]:
+    """Finished scans, oldest first (the last 100)."""
+    repo = owned_repo(db, user, repo_id)
+    rows = db.scalars(
+        select(ScanRow)
+        .where(ScanRow.repository_id == repo.id, ScanRow.status == "done")
+        .order_by(ScanRow.id.desc())
+        .limit(100)
+    ).all()
+    return [
+        TrendPoint(
+            scan_id=s.id,
+            commit_sha=s.commit_sha,
+            finished_at=s.finished_at,
+            score=s.score or 0,
+            counts=counts_of(s),
+        )
+        for s in reversed(rows)
+    ]
