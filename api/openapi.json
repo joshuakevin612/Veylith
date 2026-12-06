@@ -598,6 +598,7 @@
     },
     "/api/dashboard/summary": {
       "get": {
+        "description": "Open findings summed over active repos; score is the lowest repo score.",
         "operationId": "summary_api_dashboard_summary_get",
         "responses": {
           "200": {
@@ -976,7 +977,7 @@
     },
     "/api/repos/{repo_id}/scan": {
       "post": {
-        "description": "Queue a manual scan of the default branch's HEAD. Returns the queued scan.",
+        "description": "Queue a manual scan of the default branch's HEAD. Returns the queued scan.\n\nIf a scan is already queued or running, that one is returned instead.",
         "operationId": "start_scan_api_repos__repo_id__scan_post",
         "parameters": [
           {
@@ -1015,6 +1016,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A manual scan was started less than a minute ago"
           }
         },
         "summary": "Start Scan",
@@ -1025,7 +1029,7 @@
     },
     "/api/repos/{repo_id}/scans": {
       "get": {
-        "description": "All scans of a repository, newest first.",
+        "description": "All scans of a repository, newest first (at most 100).",
         "operationId": "list_scans_api_repos__repo_id__scans_get",
         "parameters": [
           {
@@ -1078,7 +1082,7 @@
     },
     "/api/repos/{repo_id}/trends": {
       "get": {
-        "description": "Finished scans, oldest first.",
+        "description": "Finished scans, oldest first (the last 100).",
         "operationId": "list_trends_api_repos__repo_id__trends_get",
         "parameters": [
           {

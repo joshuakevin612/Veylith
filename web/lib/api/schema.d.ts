@@ -71,7 +71,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Summary */
+        /**
+         * Summary
+         * @description Open findings summed over active repos; score is the lowest repo score.
+         */
         get: operations["summary_api_dashboard_summary_get"];
         put?: never;
         post?: never;
@@ -212,6 +215,8 @@ export interface paths {
         /**
          * Start Scan
          * @description Queue a manual scan of the default branch's HEAD. Returns the queued scan.
+         *
+         *     If a scan is already queued or running, that one is returned instead.
          */
         post: operations["start_scan_api_repos__repo_id__scan_post"];
         delete?: never;
@@ -229,7 +234,7 @@ export interface paths {
         };
         /**
          * List Scans
-         * @description All scans of a repository, newest first.
+         * @description All scans of a repository, newest first (at most 100).
          */
         get: operations["list_scans_api_repos__repo_id__scans_get"];
         put?: never;
@@ -249,7 +254,7 @@ export interface paths {
         };
         /**
          * List Trends
-         * @description Finished scans, oldest first.
+         * @description Finished scans, oldest first (the last 100).
          */
         get: operations["list_trends_api_repos__repo_id__trends_get"];
         put?: never;
@@ -936,6 +941,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description A manual scan was started less than a minute ago */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

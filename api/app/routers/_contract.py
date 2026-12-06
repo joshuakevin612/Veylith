@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +41,6 @@ def call_github[T](fn: Callable[..., T], *args: Any) -> T:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "GitHub access expired, sign in again"
         ) from exc
-    except (github.GitHubError, OSError) as exc:
+    except (github.GitHubError, httpx.HTTPError, OSError) as exc:
         log.warning("GitHub call %s failed: %s", fn.__name__, type(exc).__name__)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "GitHub request failed") from exc

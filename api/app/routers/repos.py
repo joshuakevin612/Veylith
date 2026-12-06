@@ -8,13 +8,16 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.models import Finding as FindingRow
 from app.models import Repository, User
-from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, not_implemented, owned_repo
+from app.models import Scan as ScanRow
+from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
 from app.schemas import ConnectRepo, Finding, Repo, TrendPoint
 from app.schemas.api import FindingState, ScannerName, Severity
 from app.security import current_user, decrypt, encrypt
 from app.services import github
-from app.services.scans import queue_scan, repo_out
+from app.services.catchup import catch_up
+from app.services.scans import counts_of, latest_scan, queue_scan, repo_out
 
 router = APIRouter(tags=["repos"])
 
@@ -33,6 +36,8 @@ def list_repos(user: User = Depends(current_user), db: Session = Depends(get_db)
         .where(Repository.user_id == user.id, Repository.active.is_(True))
         .order_by(Repository.full_name)
     )
+    repos = list(repos)
+    catch_up(db, user, repos)
     return [repo_out(db, r) for r in repos]
 
 
@@ -100,6 +105,9 @@ def disconnect_repo(
     db.commit()
 
 
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
 @router.get(
     "/repos/{repo_id}/findings",
     response_model=list[Finding],
@@ -110,9 +118,43 @@ def list_findings(
     severity: Severity | None = None,
     scanner: ScannerName | None = None,
     state: FindingState | None = None,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> list[Finding]:
     """Findings of the latest finished scan, including fixed ones. Filters are optional."""
-    raise not_implemented()
+    repo = owned_repo(db, user, repo_id)
+    done = latest_scan(db, repo.id, done_only=True)
+    if done is None:
+        return []
+    query = select(FindingRow).where(FindingRow.scan_id == done.id)
+    if severity:
+        query = query.where(FindingRow.severity == severity)
+    if scanner:
+        query = query.where(FindingRow.scanner == scanner)
+    if state:
+        query = query.where(FindingRow.state == state)
+    rows = sorted(
+        db.scalars(query),
+        key=lambda f: (f.state == "fixed", SEVERITY_ORDER[f.severity], f.file_path, f.line or 0),
+    )
+    return [
+        Finding(
+            id=f.id,
+            scan_id=f.scan_id,
+            repository_id=f.repository_id,
+            scanner=f.scanner,
+            rule_id=f.rule_id,
+            severity=f.severity,
+            title=f.title,
+            file_path=f.file_path,
+            line=f.line,
+            snippet=f.snippet,
+            remediation=f.remediation,
+            fingerprint=f.fingerprint,
+            state=f.state,
+        )
+        for f in rows
+    ]
 
 
 @router.get(
@@ -120,6 +162,24 @@ def list_findings(
     response_model=list[TrendPoint],
     responses={**UNAUTHORIZED, **NOT_FOUND},
 )
-def list_trends(repo_id: int) -> list[TrendPoint]:
-    """Finished scans, oldest first."""
-    raise not_implemented()
+def list_trends(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> list[TrendPoint]:
+    """Finished scans, oldest first (the last 100)."""
+    repo = owned_repo(db, user, repo_id)
+    rows = db.scalars(
+        select(ScanRow)
+        .where(ScanRow.repository_id == repo.id, ScanRow.status == "done")
+        .order_by(ScanRow.id.desc())
+        .limit(100)
+    ).all()
+    return [
+        TrendPoint(
+            scan_id=s.id,
+            commit_sha=s.commit_sha,
+            finished_at=s.finished_at,
+            score=s.score or 0,
+            counts=counts_of(s),
+        )
+        for s in reversed(rows)
+    ]

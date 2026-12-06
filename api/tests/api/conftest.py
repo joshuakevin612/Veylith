@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -24,6 +25,19 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """API tests never reach GitHub: any real HTTP call fails loudly."""
+
+    def blocked(*_args: object, **_kwargs: object) -> None:
+        raise httpx.ConnectError("network disabled in tests")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", blocked)
+    from app.services import catchup
+
+    catchup._last_checked.clear()
 
 
 @pytest.fixture
