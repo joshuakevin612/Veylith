@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 ScannerName = Literal["secrets", "deps", "sast"]
 Severity = Literal["critical", "high", "medium", "low"]
+Confidence = Literal["high", "medium", "low"]
 
 
 class Finding(BaseModel):
@@ -26,6 +27,7 @@ class Finding(BaseModel):
     snippet: str  # secrets must already be redacted here
     remediation: str
     fingerprint: str
+    confidence: Confidence = "medium"  # how sure the rule is; not part of the fingerprint
 
 
 class Scanner(Protocol):
