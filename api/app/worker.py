@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Finding, Repository, Scan, User, WebhookDelivery
 from app.security import decrypt
-from app.services import github
+from app.services import github, status
 from app.services.scans import baseline_scan, prune_findings
 from app.services.scoring import classify
 from app.services.tarball import UnsafeArchiveError, extract
@@ -154,10 +154,14 @@ def process(db: Session, scan: Scan) -> None:
     scan_id = scan.id
     repo = db.get(Repository, scan.repository_id)
     user = db.get(User, repo.user_id) if repo else None
+    token: str | None = None
+    checks = repo is not None and status.enabled(repo)
     try:
         if repo is None or user is None:
             raise github.GitHubError("repository no longer connected")
         token = decrypt(user.access_token)
+        if checks:
+            status.post(token, repo, scan, "pending", "Veylith is scanning this commit")
         with tempfile.TemporaryDirectory(prefix="veylith-") as tmp:
             archive = Path(tmp) / "repo.tar.gz"
             github.download_tarball(
@@ -179,6 +183,12 @@ def process(db: Session, scan: Scan) -> None:
         scan.finished_at = datetime.now(UTC)
         db.commit()
         log.warning("scan %s failed: %s", scan_id, type(exc).__name__)
+        if checks and token:
+            status.post(token, repo, scan, "error", f"Scan failed: {scan.error}")
+        return
+    if checks:
+        state, description = status.verdict(db, scan)
+        status.post(token, repo, scan, state, description)
 
 
 def run_once(make_session: Callable[[], Session] = SessionLocal) -> bool:
