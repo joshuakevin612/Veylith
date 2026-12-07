@@ -21,6 +21,10 @@ class Settings(BaseSettings):
 
     run_worker: bool = False
 
+    # Proxies in front of the API that append to X-Forwarded-For (rate-limit key).
+    # 0 locally; 1 on Render.
+    trusted_proxy_hops: int = 0
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -3,7 +3,7 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -11,19 +11,13 @@ from app.db import get_db
 from app.models import Finding as FindingRow
 from app.models import Repository, User
 from app.models import Scan as ScanRow
-from app.routers._contract import (
-    NOT_FOUND,
-    UNAUTHORIZED,
-    call_github,
-    not_implemented,
-    owned_repo,
-)
+from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
 from app.schemas import Branch, ConnectRepo, Finding, Repo, RepoUpdate, TrendPoint
 from app.schemas.api import FindingState, ScannerName, Severity
 from app.security import current_user, decrypt, encrypt
 from app.services import github
 from app.services.catchup import catch_up
-from app.services.scans import counts_of, latest_scan, queue_scan, repo_out
+from app.services.scans import counts_of, latest_scan, queue_scan, repo_out, scan_out
 
 router = APIRouter(tags=["repos"])
 
@@ -106,8 +100,10 @@ def update_repo(
     db: Session = Depends(get_db),
 ) -> Repo:
     """Turn scanning of pushes to every branch on or off (off by default)."""
-    owned_repo(db, user, repo_id)
-    raise not_implemented()
+    repo = owned_repo(db, user, repo_id)
+    repo.scan_all_branches = body.scan_all_branches
+    db.commit()
+    return repo_out(db, repo)
 
 
 @router.get(
@@ -119,8 +115,27 @@ def list_branches(
     repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
 ) -> list[Branch]:
     """The repository's branches with their head commit and last scan. Default branch first."""
-    owned_repo(db, user, repo_id)
-    raise not_implemented()
+    repo = owned_repo(db, user, repo_id)
+    branches = call_github(github.list_branches, decrypt(user.access_token), repo.full_name)
+    branches.sort(key=lambda b: b.name != repo.default_branch)
+    newest_per_branch = (
+        select(func.max(ScanRow.id))
+        .where(ScanRow.repository_id == repo.id)
+        .group_by(ScanRow.branch)
+    )
+    last_by_branch = {
+        row.branch: row
+        for row in db.scalars(select(ScanRow).where(ScanRow.id.in_(newest_per_branch)))
+    }
+    return [
+        Branch(
+            name=b.name,
+            head_sha=b.sha,
+            is_default=b.name == repo.default_branch,
+            last_scan=scan_out(last_by_branch[b.name]) if b.name in last_by_branch else None,
+        )
+        for b in branches
+    ]
 
 
 BRANCH_QUERY = Query(None, description="Branch name; the default branch when omitted")
@@ -158,9 +173,7 @@ def list_findings(
 ) -> list[Finding]:
     """Findings of the branch's latest finished scan, including fixed ones. Filters are optional."""
     repo = owned_repo(db, user, repo_id)
-    if branch is not None:
-        raise not_implemented()
-    done = latest_scan(db, repo.id, done_only=True)
+    done = latest_scan(db, repo.id, branch or repo.default_branch, done_only=True)
     if done is None:
         return []
     query = select(FindingRow).where(FindingRow.scan_id == done.id)
@@ -207,11 +220,13 @@ def list_trends(
 ) -> list[TrendPoint]:
     """The branch's finished scans, oldest first (the last 100)."""
     repo = owned_repo(db, user, repo_id)
-    if branch is not None:
-        raise not_implemented()
     rows = db.scalars(
         select(ScanRow)
-        .where(ScanRow.repository_id == repo.id, ScanRow.status == "done")
+        .where(
+            ScanRow.repository_id == repo.id,
+            ScanRow.branch == (branch or repo.default_branch),
+            ScanRow.status == "done",
+        )
         .order_by(ScanRow.id.desc())
         .limit(100)
     ).all()

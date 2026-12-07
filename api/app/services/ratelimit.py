@@ -8,6 +8,29 @@ import threading
 import time
 from collections import defaultdict, deque
 
+from starlette.requests import Request
+
+from app.config import get_settings
+
+
+def client_key(request: Request) -> str:
+    """The caller's IP, for rate limiting.
+
+    Behind a proxy (Render), request.client is the proxy, so every caller would share one
+    limit. With TRUSTED_PROXY_HOPS=N, the Nth address from the right of X-Forwarded-For is
+    used: that one was added by our own proxy and cannot be forged by the caller (entries
+    further left can). Without enough entries, fall back to the direct peer.
+    """
+    peer = request.client.host if request.client else "unknown"
+    hops = get_settings().trusted_proxy_hops
+    if hops <= 0:
+        return peer
+    chain = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",")]
+    chain = [part for part in chain if part]
+    if len(chain) < hops:
+        return peer
+    return chain[-hops][:64]
+
 
 class RateLimiter:
     def __init__(self, limit: int, per_seconds: float) -> None:

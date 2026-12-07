@@ -16,6 +16,7 @@ SCOPES = "read:user repo admin:repo_hook"
 TIMEOUT = httpx.Timeout(10.0)
 TARBALL_TIMEOUT = httpx.Timeout(30.0, read=60.0)
 MAX_REPO_PAGES = 10
+MAX_BRANCH_PAGES = 10
 
 
 class GitHubError(Exception):
@@ -26,8 +27,18 @@ class GitHubAuthError(GitHubError):
     """The stored token was rejected (revoked or expired)."""
 
 
+class GitHubNotFoundError(GitHubError):
+    """GitHub answered 404 (for example a branch that does not exist)."""
+
+
 class TooLargeError(GitHubError):
     """A download went over its size cap."""
+
+
+@dataclass
+class GitHubBranch:
+    name: str
+    sha: str
 
 
 @dataclass
@@ -67,6 +78,8 @@ def _headers(token: str | None = None) -> dict[str, str]:
 def _check(response: httpx.Response, what: str) -> httpx.Response:
     if response.status_code == 401:
         raise GitHubAuthError(f"{what}: token rejected")
+    if response.status_code == 404:
+        raise GitHubNotFoundError(f"{what} failed: 404")
     if not response.is_success:
         raise GitHubError(f"{what} failed: {response.status_code}")
     return response
@@ -153,6 +166,26 @@ def branch_head(token: str, full_name: str, branch: str) -> str:
         "get branch",
     )
     return response.json()["commit"]["sha"]
+
+
+def list_branches(token: str, full_name: str) -> list[GitHubBranch]:
+    """All branches with their head commit, in GitHub's order (by name)."""
+    branches: list[GitHubBranch] = []
+    for page in range(1, MAX_BRANCH_PAGES + 1):
+        response = _check(
+            httpx.get(
+                f"{API}/repos/{_repo_path(full_name)}/branches",
+                params={"per_page": 100, "page": page},
+                headers=_headers(token),
+                timeout=TIMEOUT,
+            ),
+            "list branches",
+        )
+        batch = response.json()
+        branches.extend(GitHubBranch(name=b["name"], sha=b["commit"]["sha"]) for b in batch)
+        if len(batch) < 100:
+            break
+    return branches
 
 
 def create_push_hook(token: str, full_name: str, url: str, secret: str) -> int:
