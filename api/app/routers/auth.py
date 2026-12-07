@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.routers._contract import UNAUTHORIZED, not_implemented
+from app.routers._contract import UNAUTHORIZED
 from app.schemas import Me
 from app.security import (
     SESSION_COOKIE,
@@ -22,9 +22,11 @@ from app.security import (
     current_user,
     encrypt,
     new_state,
+    session_user,
     states_match,
 )
 from app.services import github
+from app.services.account import delete_user
 
 router = APIRouter(tags=["auth"])
 log = logging.getLogger(__name__)
@@ -96,7 +98,7 @@ def github_callback(
     response.delete_cookie(STATE_COOKIE, path="/api/auth/github")
     response.set_cookie(
         SESSION_COOKIE,
-        create_session(user.id),
+        create_session(user.id, user.session_version),
         max_age=SESSION_DAYS * 24 * 3600,
         httponly=True,
         samesite="lax",
@@ -107,8 +109,12 @@ def github_callback(
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(response: Response) -> None:
+def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> None:
     """Sign out everywhere: ends every session of the user and clears the cookie."""
+    user = session_user(request, db)
+    if user is not None:
+        user.session_version += 1
+        db.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
@@ -118,8 +124,11 @@ def me(user: User = Depends(current_user)) -> Me:
 
 
 @router.delete("/me", status_code=204, responses=UNAUTHORIZED)
-def delete_account(user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+def delete_account(
+    response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> None:
     """Delete the account: remove every webhook, revoke Veylith's GitHub authorisation
     where possible, then delete the user and all repositories, scans and findings.
     Clears the session cookie."""
-    raise not_implemented()
+    delete_user(db, user)
+    response.delete_cookie(SESSION_COOKIE, path="/")

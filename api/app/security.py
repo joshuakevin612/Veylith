@@ -54,18 +54,41 @@ def states_match(cookie_value: str | None, returned: str) -> bool:
     return bool(cookie_value) and hmac.compare_digest(cookie_value, returned)
 
 
-def create_session(user_id: int) -> str:
+def create_session(user_id: int, version: int) -> str:
+    """Signed session token. `version` is the user's session_version at sign-in."""
     now = datetime.now(UTC)
-    claims = {"sub": str(user_id), "iat": now, "exp": now + timedelta(days=SESSION_DAYS)}
+    claims = {
+        "sub": str(user_id),
+        "ver": int(version),
+        "iat": now,
+        "exp": now + timedelta(days=SESSION_DAYS),
+    }
     return jwt.encode(claims, _session_secret(), algorithm=_ALGORITHM)
 
 
-def read_session(token: str) -> int | None:
+def read_session(token: str) -> tuple[int, int] | None:
+    """(user_id, session_version) of a valid token. Tokens without a version are rejected."""
     try:
         claims = jwt.decode(token, _session_secret(), algorithms=[_ALGORITHM])
-        return int(claims["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        version = claims["ver"]
+        if not isinstance(version, int) or isinstance(version, bool):
+            return None
+        return int(claims["sub"]), version
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
+
+
+def session_user(request: Request, db: Session) -> User | None:
+    """The user of the session cookie, if the session is still valid."""
+    token = request.cookies.get(SESSION_COOKIE)
+    session = read_session(token) if token else None
+    if session is None:
+        return None
+    user_id, version = session
+    user = db.get(User, user_id)
+    if user is None or user.session_version != version:
+        return None
+    return user
 
 
 def cookie_is_secure() -> bool:
@@ -74,9 +97,7 @@ def cookie_is_secure() -> bool:
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     """FastAPI dependency: the signed-in user, or 401."""
-    token = request.cookies.get(SESSION_COOKIE)
-    user_id = read_session(token) if token else None
-    user = db.get(User, user_id) if user_id is not None else None
+    user = session_user(request, db)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
     return user

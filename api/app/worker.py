@@ -14,11 +14,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.models import Finding, Repository, Scan, User
+from app.models import Finding, Repository, Scan, User, WebhookDelivery
 from app.security import decrypt
 from app.services import github
 from app.services.scans import baseline_scan, prune_findings
@@ -31,6 +31,8 @@ log = logging.getLogger("veylith.worker")
 MAX_ARCHIVE_BYTES = 100 * 2**20
 SCAN_TIMEOUT_SECONDS = 300
 STALE_AFTER = timedelta(minutes=30)
+KEEP_DELIVERIES = timedelta(days=7)
+CLEANUP_EVERY = timedelta(days=1)
 POLL_SECONDS = 3.0
 SEVERITIES = ("critical", "high", "medium", "low")
 
@@ -206,11 +208,25 @@ def fail_stale(make_session: Callable[[], Session] = SessionLocal) -> int:
         return result.rowcount or 0
 
 
+def prune_deliveries(make_session: Callable[[], Session] = SessionLocal) -> int:
+    """Forget webhook delivery IDs older than a week (GitHub does not retry that late)."""
+    cutoff = datetime.now(UTC) - KEEP_DELIVERIES
+    with make_session() as db:
+        result = db.execute(delete(WebhookDelivery).where(WebhookDelivery.received_at < cutoff))
+        db.commit()
+        return result.rowcount or 0
+
+
 def run_forever(stop: threading.Event) -> None:
     log.info("worker started")
     fail_stale()
+    last_cleanup: datetime | None = None
     while not stop.is_set():
         try:
+            now = datetime.now(UTC)
+            if last_cleanup is None or now - last_cleanup >= CLEANUP_EVERY:
+                last_cleanup = now
+                log.info("pruned %s old webhook deliveries", prune_deliveries())
             busy = run_once()
         except Exception as exc:  # noqa: BLE001 - keep the loop alive (e.g. database restart)
             log.error("worker loop error: %s", type(exc).__name__)

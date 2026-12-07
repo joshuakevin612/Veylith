@@ -222,6 +222,23 @@ def delete_hook(token: str, full_name: str, hook_id: int) -> None:
         _check(response, "delete hook")
 
 
+def revoke_grant(client_id: str, client_secret: str, token: str) -> None:
+    """Revoke the user's authorisation of the OAuth App (all of its tokens for that user).
+
+    Already revoked (404) counts as success.
+    """
+    response = httpx.request(
+        "DELETE",
+        f"{API}/applications/{quote(client_id, safe='')}/grant",
+        auth=(client_id, client_secret),
+        json={"access_token": token},
+        headers=_headers(),
+        timeout=TIMEOUT,
+    )
+    if response.status_code not in (204, 404):
+        raise GitHubError(f"revoke grant failed: {response.status_code}")
+
+
 def download_tarball(token: str, full_name: str, sha: str, dest: Path, max_bytes: int) -> None:
     """Stream the repo at `sha` as .tar.gz into `dest`, stopping at `max_bytes`."""
     url = f"{API}/repos/{_repo_path(full_name)}/tarball/{quote(sha, safe='')}"
