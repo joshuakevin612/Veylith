@@ -264,6 +264,25 @@
         "title": "GithubRepo",
         "type": "object"
       },
+      "GithubTokenIn": {
+        "description": "Body of PUT /api/me/github-token. The token is never returned or logged.",
+        "properties": {
+          "token": {
+            "description": "Fine-grained personal access token of the signed-in GitHub user",
+            "format": "password",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "GithubTokenIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -303,6 +322,11 @@
             ],
             "title": "Avatar Url"
           },
+          "has_personal_token": {
+            "description": "GitHub calls use the user's own token instead of the sign-in token",
+            "title": "Has Personal Token",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -315,7 +339,8 @@
         "required": [
           "id",
           "login",
-          "avatar_url"
+          "avatar_url",
+          "has_personal_token"
         ],
         "title": "Me",
         "type": "object"
@@ -958,6 +983,77 @@
           }
         },
         "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/me/github-token": {
+      "delete": {
+        "description": "Go back to the sign-in token for GitHub calls.",
+        "operationId": "remove_github_token_api_me_github_token_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "summary": "Remove Github Token",
+        "tags": [
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Use your own personal access token for GitHub calls instead of the sign-in token.\n\nChecked with GitHub: it must belong to the signed-in user. Stored encrypted; never\nreturned or logged. A token GitHub later rejects is an error, with no fallback.",
+        "operationId": "set_github_token_api_me_github_token_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "GitHub rejected the token, or it belongs to another user"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Github Token",
         "tags": [
           "auth"
         ]

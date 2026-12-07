@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 Severity = Literal["critical", "high", "medium", "low"]
 ScannerName = Literal["secrets", "deps", "sast"]
@@ -153,6 +153,19 @@ class Me(BaseModel):
     id: int
     login: str
     avatar_url: str | None
+    has_personal_token: bool = Field(
+        description="GitHub calls use the user's own token instead of the sign-in token"
+    )
+
+
+class GithubTokenIn(BaseModel):
+    """Body of PUT /api/me/github-token. The token is never returned or logged."""
+
+    token: SecretStr = Field(
+        min_length=1,
+        max_length=255,
+        description="Fine-grained personal access token of the signed-in GitHub user",
+    )
 
 
 class GithubRepo(BaseModel):

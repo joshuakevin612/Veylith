@@ -147,6 +147,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/github-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Github Token
+         * @description Use your own personal access token for GitHub calls instead of the sign-in token.
+         *
+         *     Checked with GitHub: it must belong to the signed-in user. Stored encrypted; never
+         *     returned or logged. A token GitHub later rejects is an error, with no fallback.
+         */
+        put: operations["set_github_token_api_me_github_token_put"];
+        post?: never;
+        /**
+         * Remove Github Token
+         * @description Go back to the sign-in token for GitHub calls.
+         */
+        delete: operations["remove_github_token_api_me_github_token_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/repos": {
         parameters: {
             query?: never;
@@ -511,6 +538,18 @@ export interface components {
             /** Private */
             private: boolean;
         };
+        /**
+         * GithubTokenIn
+         * @description Body of PUT /api/me/github-token. The token is never returned or logged.
+         */
+        GithubTokenIn: {
+            /**
+             * Token
+             * Format: password
+             * @description Fine-grained personal access token of the signed-in GitHub user
+             */
+            token: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -525,6 +564,11 @@ export interface components {
         Me: {
             /** Avatar Url */
             avatar_url: string | null;
+            /**
+             * Has Personal Token
+             * @description GitHub calls use the user's own token instead of the sign-in token
+             */
+            has_personal_token: boolean;
             /** Id */
             id: number;
             /** Login */
@@ -901,6 +945,80 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_github_token_api_me_github_token_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GithubTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description GitHub rejected the token, or it belongs to another user */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_github_token_api_me_github_token_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
             };
             /** @description Not signed in */
             401: {
