@@ -3,21 +3,15 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
 from app.models import Finding as FindingRow
-from app.models import Repository, User
+from app.models import FindingTriage, Repository, User
 from app.models import Scan as ScanRow
-from app.routers._contract import (
-    NOT_FOUND,
-    UNAUTHORIZED,
-    call_github,
-    not_implemented,
-    owned_repo,
-)
+from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
 from app.schemas import (
     Branch,
     ConnectRepo,
@@ -33,6 +27,7 @@ from app.security import current_user, decrypt, encrypt
 from app.services import github
 from app.services.catchup import catch_up
 from app.services.scans import counts_of, latest_scan, queue_scan, repo_out, scan_out
+from app.services.triage import finding_out, rescore_latest, triage_by_fingerprint
 
 router = APIRouter(tags=["repos"])
 
@@ -202,26 +197,21 @@ def list_findings(
         db.scalars(query),
         key=lambda f: (f.state == "fixed", SEVERITY_ORDER[f.severity], f.file_path, f.line or 0),
     )
-    return [
-        Finding(
-            id=f.id,
-            scan_id=f.scan_id,
-            repository_id=f.repository_id,
-            scanner=f.scanner,
-            rule_id=f.rule_id,
-            severity=f.severity,
-            title=f.title,
-            file_path=f.file_path,
-            line=f.line,
-            snippet=f.snippet,
-            remediation=f.remediation,
-            fingerprint=f.fingerprint,
-            state=f.state,
-            confidence=f.confidence,
-            triage=None,
+    triaged = triage_by_fingerprint(db, repo.id)
+    return [finding_out(f, triaged.get(f.fingerprint)) for f in rows]
+
+
+def _findings_by_id(db: Session, repo: Repository, ids: list[int]) -> list[FindingRow]:
+    """The requested findings of this repository, or 404 if any ID is not one of them."""
+    wanted = set(ids)
+    rows = list(
+        db.scalars(
+            select(FindingRow).where(FindingRow.id.in_(wanted), FindingRow.repository_id == repo.id)
         )
-        for f in rows
-    ]
+    )
+    if len(rows) != len(wanted):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Finding not found")
+    return sorted(rows, key=lambda f: f.id)
 
 
 @router.put(
@@ -241,8 +231,21 @@ def triage_findings(
     survives rescans. Counts and score of each branch's latest scan are recomputed.
     An ID that is not a finding of this repository answers 404.
     """
-    owned_repo(db, user, repo_id)
-    raise not_implemented()
+    repo = owned_repo(db, user, repo_id)
+    rows = _findings_by_id(db, repo, body.finding_ids)
+    existing = triage_by_fingerprint(db, repo.id)
+    for fingerprint in {f.fingerprint for f in rows}:
+        decision = existing.get(fingerprint)
+        if decision is None:
+            decision = FindingTriage(repository_id=repo.id, fingerprint=fingerprint)
+            db.add(decision)
+        decision.status = body.status
+        decision.note = body.note
+    db.flush()
+    rescore_latest(db, repo.id)
+    db.commit()
+    triaged = triage_by_fingerprint(db, repo.id)
+    return [finding_out(f, triaged.get(f.fingerprint)) for f in rows]
 
 
 @router.delete(
@@ -257,8 +260,18 @@ def clear_triage(
     db: Session = Depends(get_db),
 ) -> list[Finding]:
     """Undo triage of findings. Returns the updated findings."""
-    owned_repo(db, user, repo_id)
-    raise not_implemented()
+    repo = owned_repo(db, user, repo_id)
+    rows = _findings_by_id(db, repo, body.finding_ids)
+    db.execute(
+        delete(FindingTriage).where(
+            FindingTriage.repository_id == repo.id,
+            FindingTriage.fingerprint.in_({f.fingerprint for f in rows}),
+        )
+    )
+    db.flush()
+    rescore_latest(db, repo.id)
+    db.commit()
+    return [finding_out(f, None) for f in rows]
 
 
 @router.get(
