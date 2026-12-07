@@ -8,6 +8,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Link href="/dashboard" className="font-semibold">Veylith</Link>
           <Link href="/dashboard" className="text-sm">Dashboard</Link>
           <Link href="/connect" className="text-sm">Connect repositories</Link>
+          <Link href="/settings" className="text-sm">Settings</Link>
         </nav>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">{children}</main>

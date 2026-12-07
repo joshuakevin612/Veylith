@@ -72,8 +72,12 @@ def severity_of(vuln: dict) -> Severity:
 
 
 def _version_key(version: str) -> tuple:
-    release = re.split(r"[-+]", version, maxsplit=1)[0]
-    return tuple(int(n) for n in re.findall(r"\d+", release))
+    """Sort key. Build metadata is ignored, so Go's "2.0.0+incompatible" equals "2.0.0"; a
+    pre-release such as Go's "1.2.4-0.2021..." sorts before its release "1.2.4"."""
+    core, _, _ = version.partition("+")
+    release, dash, pre = core.partition("-")
+    parts = tuple((0, int(p), "") if p.isdecimal() else (1, 0, p) for p in re.split(r"[.-]", pre))
+    return tuple(int(n) for n in re.findall(r"\d+", release)), 0 if dash else 1, parts
 
 
 def fixed_version(vuln: dict, package: Package) -> str | None:
