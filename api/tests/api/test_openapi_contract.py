@@ -29,6 +29,8 @@ def test_dashboard_endpoints_exist() -> None:
         ("/api/repos/{repo_id}/scan-all", "post"),
         ("/api/repos/{repo_id}/triage", "put"),
         ("/api/repos/{repo_id}/triage", "delete"),
+        ("/api/me", "delete"),
+        ("/api/repos/{repo_id}", "delete"),
     ]:
         assert method in paths.get(path, {}), f"{method.upper()} {path} missing"
 

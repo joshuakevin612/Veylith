@@ -1,7 +1,9 @@
 """Monitored repositories: connect, list, disconnect. Owner: Dev A."""
 
+import logging
 import secrets
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -15,6 +17,7 @@ from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_re
 from app.schemas import (
     Branch,
     ConnectRepo,
+    Disconnected,
     Finding,
     Repo,
     RepoUpdate,
@@ -30,6 +33,7 @@ from app.services.scans import counts_of, latest_scan, queue_scan, repo_out, sca
 from app.services.triage import finding_out, rescore_latest, triage_by_fingerprint
 
 router = APIRouter(tags=["repos"])
+log = logging.getLogger(__name__)
 
 
 def _webhook_url() -> str:
@@ -151,17 +155,37 @@ def list_branches(
 BRANCH_QUERY = Query(None, description="Branch name; the default branch when omitted")
 
 
-@router.delete("/repos/{repo_id}", status_code=204, responses={**UNAUTHORIZED, **NOT_FOUND})
+@router.delete(
+    "/repos/{repo_id}", response_model=Disconnected, responses={**UNAUTHORIZED, **NOT_FOUND}
+)
 def disconnect_repo(
     repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
-) -> None:
-    """Remove the webhook and stop monitoring. Scan history is kept."""
+) -> Disconnected:
+    """Remove the webhook and stop monitoring. Scan history is kept.
+
+    The repository is disconnected even when GitHub refuses to delete the webhook;
+    `webhook_removed` is then false and `message` says to remove it by hand.
+    """
     repo = owned_repo(db, user, repo_id)
+    removed = True
     if repo.webhook_id is not None:
-        call_github(github.delete_hook, decrypt(user.access_token), repo.full_name, repo.webhook_id)
+        try:
+            github.delete_hook(decrypt(user.access_token), repo.full_name, repo.webhook_id)
+        except (github.GitHubError, httpx.HTTPError, OSError, RuntimeError) as exc:
+            log.warning("disconnect: hook of repo %s not removed: %s", repo.id, type(exc).__name__)
+            removed = False
     repo.webhook_id = None
     repo.active = False
     db.commit()
+    if removed:
+        return Disconnected(webhook_removed=True, message=None)
+    return Disconnected(
+        webhook_removed=False,
+        message=(
+            "Veylith stopped monitoring this repository, but GitHub did not let it remove "
+            "the webhook. Delete it by hand in the repository's Settings > Webhooks."
+        ),
+    )
 
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}

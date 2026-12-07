@@ -84,7 +84,7 @@ def test_me_requires_session(client: TestClient) -> None:
 
 
 def test_session_for_deleted_user_is_rejected(client: TestClient) -> None:
-    client.cookies.set(SESSION_COOKIE, create_session(999))
+    client.cookies.set(SESSION_COOKIE, create_session(999, 0))
     assert client.get("/api/me").status_code == 401
 
 

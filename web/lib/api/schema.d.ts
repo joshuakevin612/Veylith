@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Clear the session cookie.
+         * @description Sign out everywhere: ends every session of the user and clears the cookie.
          */
         post: operations["logout_api_auth_logout_post"];
         delete?: never;
@@ -135,7 +135,13 @@ export interface paths {
         get: operations["me_api_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Account
+         * @description Delete the account: remove every webhook, revoke Veylith's GitHub authorisation
+         *     where possible, then delete the user and all repositories, scans and findings.
+         *     Clears the session cookie.
+         */
+        delete: operations["delete_account_api_me_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -176,6 +182,9 @@ export interface paths {
         /**
          * Disconnect Repo
          * @description Remove the webhook and stop monitoring. Scan history is kept.
+         *
+         *     The repository is disconnected even when GitHub refuses to delete the webhook;
+         *     `webhook_removed` is then false and `message` says to remove it by hand.
          */
         delete: operations["disconnect_repo_api_repos__repo_id__delete"];
         options?: never;
@@ -414,6 +423,22 @@ export interface components {
             low: number;
             /** Medium */
             medium: number;
+        };
+        /**
+         * Disconnected
+         * @description DELETE /api/repos/{id}: the repository is no longer monitored.
+         */
+        Disconnected: {
+            /**
+             * Message
+             * @description What to do by hand, when something could not be done
+             */
+            message: string | null;
+            /**
+             * Webhook Removed
+             * @description False when GitHub refused to delete the webhook
+             */
+            webhook_removed: boolean;
         };
         /**
          * Finding
@@ -861,6 +886,31 @@ export interface operations {
             };
         };
     };
+    delete_account_api_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_repos_api_repos_get: {
         parameters: {
             query?: never;
@@ -992,11 +1042,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Disconnected"];
+                };
             };
             /** @description Not signed in */
             401: {

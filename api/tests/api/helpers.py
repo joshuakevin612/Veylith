@@ -18,7 +18,7 @@ def make_user(db: Session, github_id: int = 1, login: str = "octo") -> User:
 
 
 def sign_in(client: TestClient, user: User) -> None:
-    client.cookies.set(SESSION_COOKIE, create_session(user.id))
+    client.cookies.set(SESSION_COOKIE, create_session(user.id, user.session_version or 0))
 
 
 def make_repo(
