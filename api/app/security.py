@@ -45,6 +45,25 @@ def decrypt(value: str) -> str:
         raise RuntimeError("stored token could not be decrypted") from exc
 
 
+class PersonalToken(str):
+    """A decrypted token the user added themselves (marks where a rejection came from)."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "PersonalToken(***)"
+
+
+def github_token(user: User) -> str:
+    """The token for GitHub calls: the user's own token when set, else the sign-in token.
+
+    A rejected personal token is an error; callers never fall back to the sign-in token.
+    """
+    if user.personal_token:
+        return PersonalToken(decrypt(user.personal_token))
+    return decrypt(user.access_token)
+
+
 def new_state() -> str:
     """Random OAuth state, kept in a short-lived cookie and echoed back by GitHub."""
     return secrets.token_urlsafe(32)

@@ -8,7 +8,7 @@ from app.db import get_db
 from app.models import Repository, User
 from app.routers._contract import UNAUTHORIZED, call_github
 from app.schemas import GithubRepo
-from app.security import current_user, decrypt
+from app.security import current_user, github_token
 from app.services import github
 
 router = APIRouter(tags=["github"])
@@ -19,7 +19,7 @@ def list_github_repos(
     user: User = Depends(current_user), db: Session = Depends(get_db)
 ) -> list[GithubRepo]:
     """Repos the user has admin rights on (needed to install a webhook)."""
-    repos = call_github(github.list_admin_repos, decrypt(user.access_token))
+    repos = call_github(github.list_admin_repos, github_token(user))
     connected = set(
         db.scalars(
             select(Repository.github_repo_id).where(

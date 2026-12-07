@@ -11,7 +11,7 @@ from app.models import Repository, User
 from app.models import Scan as ScanRow
 from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
 from app.schemas import Scan, ScanAllResult, SkippedBranch
-from app.security import current_user, decrypt
+from app.security import current_user, github_token
 from app.services import github
 from app.services.scans import latest_scan, queue_scan, scan_out
 
@@ -93,7 +93,7 @@ def start_scan(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Wait a minute between scans")
 
     try:
-        sha = call_github(github.branch_head, decrypt(user.access_token), repo.full_name, branch)
+        sha = call_github(github.branch_head, github_token(user), repo.full_name, branch)
     except HTTPException as exc:
         if isinstance(exc.__cause__, github.GitHubNotFoundError):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Branch not found") from None
@@ -118,7 +118,7 @@ def scan_all_branches(
     listed in `skipped`. A branch with a scan already queued or running returns that scan.
     """
     repo = _active(owned_repo(db, user, repo_id))
-    branches = call_github(github.list_branches, decrypt(user.access_token), repo.full_name)
+    branches = call_github(github.list_branches, github_token(user), repo.full_name)
     branches.sort(key=lambda b: b.name != repo.default_branch)
 
     queued: list[Scan] = []

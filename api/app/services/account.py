@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Finding, FindingTriage, Repository, Scan, User
-from app.security import decrypt
+from app.security import decrypt, github_token
 from app.services import github
 
 log = logging.getLogger(__name__)
@@ -21,23 +21,31 @@ def delete_user(db: Session, user: User) -> None:
     the user and every row under it. GitHub failures never stop the deletion."""
     repos = list(db.scalars(select(Repository).where(Repository.user_id == user.id)))
     try:
-        token = decrypt(user.access_token)
+        hook_token: str | None = github_token(user)
     except RuntimeError:
-        token = None
+        hook_token = None
+    try:
+        oauth_token: str | None = decrypt(user.access_token)
+    except RuntimeError:
+        oauth_token = None
 
-    if token:
+    if hook_token:
         for repo in repos:
             if repo.webhook_id is None:
                 continue
             try:
-                github.delete_hook(token, repo.full_name, repo.webhook_id)
+                github.delete_hook(hook_token, repo.full_name, repo.webhook_id)
             except GITHUB_FAILURES as exc:
                 log.warning(
                     "account deletion: hook of repo %s left: %s", repo.id, type(exc).__name__
                 )
+    if oauth_token:
+        # The grant belongs to the sign-in token, never the user's own token.
         settings = get_settings()
         try:
-            github.revoke_grant(settings.github_client_id, settings.github_client_secret, token)
+            github.revoke_grant(
+                settings.github_client_id, settings.github_client_secret, oauth_token
+            )
         except GITHUB_FAILURES as exc:
             log.warning("account deletion: grant not revoked: %s", type(exc).__name__)
 
