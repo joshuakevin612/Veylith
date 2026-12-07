@@ -180,6 +180,30 @@ export interface paths {
         delete: operations["disconnect_repo_api_repos__repo_id__delete"];
         options?: never;
         head?: never;
+        /**
+         * Update Repo
+         * @description Turn scanning of pushes to every branch on or off (off by default).
+         */
+        patch: operations["update_repo_api_repos__repo_id__patch"];
+        trace?: never;
+    };
+    "/api/repos/{repo_id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Branches
+         * @description The repository's branches with their head commit and last scan. Default branch first.
+         */
+        get: operations["list_branches_api_repos__repo_id__branches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -192,7 +216,7 @@ export interface paths {
         };
         /**
          * List Findings
-         * @description Findings of the latest finished scan, including fixed ones. Filters are optional.
+         * @description Findings of the branch's latest finished scan, including fixed ones. Filters are optional.
          */
         get: operations["list_findings_api_repos__repo_id__findings_get"];
         put?: never;
@@ -214,11 +238,35 @@ export interface paths {
         put?: never;
         /**
          * Start Scan
-         * @description Queue a manual scan of the default branch's HEAD. Returns the queued scan.
+         * @description Queue a manual scan of a branch's HEAD. Returns the queued scan.
          *
-         *     If a scan is already queued or running, that one is returned instead.
+         *     If a scan of that branch is already queued or running, that one is returned instead.
+         *     The one-minute cooldown is per branch.
          */
         post: operations["start_scan_api_repos__repo_id__scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repos/{repo_id}/scan-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan All Branches
+         * @description Queue a manual scan of every branch, at most 20 (default branch first).
+         *
+         *     Branches over the cap, already scanned at their head, or in their cooldown are
+         *     listed in `skipped`.
+         */
+        post: operations["scan_all_branches_api_repos__repo_id__scan_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -234,7 +282,7 @@ export interface paths {
         };
         /**
          * List Scans
-         * @description All scans of a repository, newest first (at most 100).
+         * @description Scans of a repository, newest first (at most 100).
          */
         get: operations["list_scans_api_repos__repo_id__scans_get"];
         put?: never;
@@ -254,7 +302,7 @@ export interface paths {
         };
         /**
          * List Trends
-         * @description Finished scans, oldest first (the last 100).
+         * @description The branch's finished scans, oldest first (the last 100).
          */
         get: operations["list_trends_api_repos__repo_id__trends_get"];
         put?: never;
@@ -303,6 +351,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Branch
+         * @description A branch of a monitored repository (GET /api/repos/{id}/branches).
+         */
+        Branch: {
+            /** Head Sha */
+            head_sha: string;
+            /** Is Default */
+            is_default: boolean;
+            /** @description This branch's most recent scan, any status */
+            last_scan: components["schemas"]["Scan"] | null;
+            /** Name */
+            name: string;
+        };
         /**
          * ConnectRepo
          * @description Body of POST /api/repos.
@@ -421,13 +483,26 @@ export interface components {
             full_name: string;
             /** Id */
             id: number;
-            /** @description Most recent scan in any status */
+            /** @description Default branch's most recent scan, any status */
             last_scan: components["schemas"]["Scan"] | null;
             /**
+             * Scan All Branches
+             * @description Pushes to every branch are scanned, not only the default branch
+             */
+            scan_all_branches: boolean;
+            /**
              * Score
-             * @description Score of the latest finished scan
+             * @description Score of the default branch's latest finished scan
              */
             score: number | null;
+        };
+        /**
+         * RepoUpdate
+         * @description Body of PATCH /api/repos/{id}.
+         */
+        RepoUpdate: {
+            /** Scan All Branches */
+            scan_all_branches: boolean;
         };
         /** Scan */
         Scan: {
@@ -461,6 +536,27 @@ export interface components {
              * @enum {string}
              */
             trigger: "push" | "manual" | "initial";
+        };
+        /**
+         * ScanAllResult
+         * @description POST /api/repos/{id}/scan-all: the queued scans and the branches left out.
+         */
+        ScanAllResult: {
+            /** Queued */
+            queued: components["schemas"]["Scan"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedBranch"][];
+        };
+        /** SkippedBranch */
+        SkippedBranch: {
+            /** Name */
+            name: string;
+            /**
+             * Reason
+             * @description limit: over the 20-branch cap; up_to_date: head already scanned; cooldown: scanned manually less than a minute ago
+             * @enum {string}
+             */
+            reason: "limit" | "up_to_date" | "cooldown";
         };
         /**
          * Summary
@@ -850,12 +946,108 @@ export interface operations {
             };
         };
     };
+    update_repo_api_repos__repo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repo"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_branches_api_repos__repo_id__branches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branch"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_findings_api_repos__repo_id__findings_get: {
         parameters: {
             query?: {
                 severity?: ("critical" | "high" | "medium" | "low") | null;
                 scanner?: ("secrets" | "deps" | "sast") | null;
                 state?: ("new" | "existing" | "fixed") | null;
+                /** @description Branch name; the default branch when omitted */
+                branch?: string | null;
             };
             header?: never;
             path: {
@@ -901,7 +1093,10 @@ export interface operations {
     };
     start_scan_api_repos__repo_id__scan_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Branch to scan; the default branch if omitted */
+                branch?: string | null;
+            };
             header?: never;
             path: {
                 repo_id: number;
@@ -951,9 +1146,57 @@ export interface operations {
             };
         };
     };
-    list_scans_api_repos__repo_id__scans_get: {
+    scan_all_branches_api_repos__repo_id__scan_all_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanAllResult"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scans_api_repos__repo_id__scans_get: {
+        parameters: {
+            query?: {
+                /** @description Only this branch; every branch when omitted */
+                branch?: string | null;
+            };
             header?: never;
             path: {
                 repo_id: number;
@@ -998,7 +1241,10 @@ export interface operations {
     };
     list_trends_api_repos__repo_id__trends_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Branch name; the default branch when omitted */
+                branch?: string | null;
+            };
             header?: never;
             path: {
                 repo_id: number;

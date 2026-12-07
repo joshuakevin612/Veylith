@@ -24,6 +24,9 @@ def test_dashboard_endpoints_exist() -> None:
         ("/api/repos/{repo_id}/findings", "get"),
         ("/api/repos/{repo_id}/trends", "get"),
         ("/api/dashboard/summary", "get"),
+        ("/api/repos/{repo_id}", "patch"),
+        ("/api/repos/{repo_id}/branches", "get"),
+        ("/api/repos/{repo_id}/scan-all", "post"),
     ]:
         assert method in paths.get(path, {}), f"{method.upper()} {path} missing"
 

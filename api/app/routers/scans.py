@@ -2,15 +2,21 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Repository, User
 from app.models import Scan as ScanRow
-from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
-from app.schemas import Scan
+from app.routers._contract import (
+    NOT_FOUND,
+    UNAUTHORIZED,
+    call_github,
+    not_implemented,
+    owned_repo,
+)
+from app.schemas import Scan, ScanAllResult
 from app.security import current_user, decrypt
 from app.services import github
 from app.services.scans import latest_scan, queue_scan, scan_out
@@ -25,10 +31,15 @@ TOO_MANY = {429: {"description": "A manual scan was started less than a minute a
     "/repos/{repo_id}/scans", response_model=list[Scan], responses={**UNAUTHORIZED, **NOT_FOUND}
 )
 def list_scans(
-    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+    repo_id: int,
+    branch: str | None = Query(None, description="Only this branch; every branch when omitted"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> list[Scan]:
-    """All scans of a repository, newest first (at most 100)."""
+    """Scans of a repository, newest first (at most 100)."""
     repo = owned_repo(db, user, repo_id)
+    if branch is not None:
+        raise not_implemented()
     rows = db.scalars(
         select(ScanRow)
         .where(ScanRow.repository_id == repo.id)
@@ -45,13 +56,19 @@ def list_scans(
     responses={**UNAUTHORIZED, **NOT_FOUND, **TOO_MANY},
 )
 def start_scan(
-    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+    repo_id: int,
+    branch: str | None = Query(None, description="Branch to scan; the default branch if omitted"),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> Scan:
-    """Queue a manual scan of the default branch's HEAD. Returns the queued scan.
+    """Queue a manual scan of a branch's HEAD. Returns the queued scan.
 
-    If a scan is already queued or running, that one is returned instead.
+    If a scan of that branch is already queued or running, that one is returned instead.
+    The one-minute cooldown is per branch.
     """
     repo = owned_repo(db, user, repo_id)
+    if branch is not None:
+        raise not_implemented()
     if not repo.active:
         raise HTTPException(status.HTTP_409_CONFLICT, "Repository is disconnected")
     last = latest_scan(db, repo.id)
@@ -74,6 +91,24 @@ def start_scan(
     scan = queue_scan(db, repo, sha, repo.default_branch, "manual")
     db.commit()
     return scan_out(scan)
+
+
+@router.post(
+    "/repos/{repo_id}/scan-all",
+    response_model=ScanAllResult,
+    status_code=202,
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def scan_all_branches(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> ScanAllResult:
+    """Queue a manual scan of every branch, at most 20 (default branch first).
+
+    Branches over the cap, already scanned at their head, or in their cooldown are
+    listed in `skipped`.
+    """
+    owned_repo(db, user, repo_id)
+    raise not_implemented()
 
 
 @router.get("/scans/{scan_id}", response_model=Scan, responses={**UNAUTHORIZED, **NOT_FOUND})

@@ -5,6 +5,7 @@ Changing anything here changes api/openapi.json, so it is a contract change.
 """
 
 from app.schemas.api import (
+    Branch,
     ConnectRepo,
     Counts,
     Finding,
@@ -12,16 +13,20 @@ from app.schemas.api import (
     GithubRepo,
     Me,
     Repo,
+    RepoUpdate,
     Scan,
+    ScanAllResult,
     ScannerName,
     ScanStatus,
     ScanTrigger,
     Severity,
+    SkippedBranch,
     Summary,
     TrendPoint,
 )
 
 __all__ = [
+    "Branch",
     "ConnectRepo",
     "Counts",
     "Finding",
@@ -29,7 +34,10 @@ __all__ = [
     "GithubRepo",
     "Me",
     "Repo",
+    "RepoUpdate",
     "Scan",
+    "ScanAllResult",
+    "SkippedBranch",
     "ScanStatus",
     "ScanTrigger",
     "ScannerName",

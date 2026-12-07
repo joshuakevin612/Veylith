@@ -62,6 +62,7 @@ def repo_out(db: Session, repo: Repository) -> Repo:
         full_name=repo.full_name,
         default_branch=repo.default_branch,
         active=repo.active,
+        scan_all_branches=bool(repo.scan_all_branches),
         score=done.score if done else None,
         counts=counts_of(done),
         last_scan=scan_out(last) if last else None,

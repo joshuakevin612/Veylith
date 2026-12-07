@@ -2,7 +2,7 @@
 
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,8 +11,14 @@ from app.db import get_db
 from app.models import Finding as FindingRow
 from app.models import Repository, User
 from app.models import Scan as ScanRow
-from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
-from app.schemas import ConnectRepo, Finding, Repo, TrendPoint
+from app.routers._contract import (
+    NOT_FOUND,
+    UNAUTHORIZED,
+    call_github,
+    not_implemented,
+    owned_repo,
+)
+from app.schemas import Branch, ConnectRepo, Finding, Repo, RepoUpdate, TrendPoint
 from app.schemas.api import FindingState, ScannerName, Severity
 from app.security import current_user, decrypt, encrypt
 from app.services import github
@@ -92,6 +98,34 @@ def get_repo(
     return repo_out(db, owned_repo(db, user, repo_id))
 
 
+@router.patch("/repos/{repo_id}", response_model=Repo, responses={**UNAUTHORIZED, **NOT_FOUND})
+def update_repo(
+    repo_id: int,
+    body: RepoUpdate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> Repo:
+    """Turn scanning of pushes to every branch on or off (off by default)."""
+    owned_repo(db, user, repo_id)
+    raise not_implemented()
+
+
+@router.get(
+    "/repos/{repo_id}/branches",
+    response_model=list[Branch],
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def list_branches(
+    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> list[Branch]:
+    """The repository's branches with their head commit and last scan. Default branch first."""
+    owned_repo(db, user, repo_id)
+    raise not_implemented()
+
+
+BRANCH_QUERY = Query(None, description="Branch name; the default branch when omitted")
+
+
 @router.delete("/repos/{repo_id}", status_code=204, responses={**UNAUTHORIZED, **NOT_FOUND})
 def disconnect_repo(
     repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
@@ -118,11 +152,14 @@ def list_findings(
     severity: Severity | None = None,
     scanner: ScannerName | None = None,
     state: FindingState | None = None,
+    branch: str | None = BRANCH_QUERY,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> list[Finding]:
-    """Findings of the latest finished scan, including fixed ones. Filters are optional."""
+    """Findings of the branch's latest finished scan, including fixed ones. Filters are optional."""
     repo = owned_repo(db, user, repo_id)
+    if branch is not None:
+        raise not_implemented()
     done = latest_scan(db, repo.id, done_only=True)
     if done is None:
         return []
@@ -163,10 +200,15 @@ def list_findings(
     responses={**UNAUTHORIZED, **NOT_FOUND},
 )
 def list_trends(
-    repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+    repo_id: int,
+    branch: str | None = BRANCH_QUERY,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> list[TrendPoint]:
-    """Finished scans, oldest first (the last 100)."""
+    """The branch's finished scans, oldest first (the last 100)."""
     repo = owned_repo(db, user, repo_id)
+    if branch is not None:
+        raise not_implemented()
     rows = db.scalars(
         select(ScanRow)
         .where(ScanRow.repository_id == repo.id, ScanRow.status == "done")

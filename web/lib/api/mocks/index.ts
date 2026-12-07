@@ -80,11 +80,11 @@ function repos(): Repo[] {
   return [
     {
       id: 1, full_name: "octo-demo/vulnerable-app", default_branch: "main", active: true,
-      score: done?.score ?? null, counts: done?.counts ?? none, last_scan: scans[0],
+      scan_all_branches: false, score: done?.score ?? null, counts: done?.counts ?? none, last_scan: scans[0],
     },
     {
       id: 2, full_name: "octo-demo/new-project", default_branch: "main", active: true,
-      score: null, counts: none, last_scan: null,
+      scan_all_branches: false, score: null, counts: none, last_scan: null,
     },
   ];
 }

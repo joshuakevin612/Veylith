@@ -42,9 +42,44 @@ class Repo(BaseModel):
     full_name: str
     default_branch: str
     active: bool
-    score: int | None = Field(description="Score of the latest finished scan")
+    scan_all_branches: bool = Field(
+        description="Pushes to every branch are scanned, not only the default branch"
+    )
+    score: int | None = Field(description="Score of the default branch's latest finished scan")
     counts: Counts
-    last_scan: Scan | None = Field(description="Most recent scan in any status")
+    last_scan: Scan | None = Field(description="Default branch's most recent scan, any status")
+
+
+class RepoUpdate(BaseModel):
+    """Body of PATCH /api/repos/{id}."""
+
+    scan_all_branches: bool
+
+
+class Branch(BaseModel):
+    """A branch of a monitored repository (GET /api/repos/{id}/branches)."""
+
+    name: str
+    head_sha: str
+    is_default: bool
+    last_scan: Scan | None = Field(description="This branch's most recent scan, any status")
+
+
+class SkippedBranch(BaseModel):
+    name: str
+    reason: Literal["limit", "up_to_date", "cooldown"] = Field(
+        description=(
+            "limit: over the 20-branch cap; up_to_date: head already scanned; "
+            "cooldown: scanned manually less than a minute ago"
+        )
+    )
+
+
+class ScanAllResult(BaseModel):
+    """POST /api/repos/{id}/scan-all: the queued scans and the branches left out."""
+
+    queued: list[Scan]
+    skipped: list[SkippedBranch]
 
 
 class Finding(BaseModel):
