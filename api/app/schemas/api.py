@@ -10,10 +10,12 @@ ScannerName = Literal["secrets", "deps", "sast"]
 FindingState = Literal["new", "existing", "fixed"]
 ScanStatus = Literal["queued", "running", "done", "failed"]
 ScanTrigger = Literal["push", "manual", "initial"]
+Confidence = Literal["high", "medium", "low"]
+TriageStatus = Literal["ignored", "false_positive"]
 
 
 class Counts(BaseModel):
-    """Open findings per severity. Fixed findings are not counted."""
+    """Open findings per severity. Fixed and triaged findings are not counted."""
 
     critical: int
     high: int
@@ -82,6 +84,14 @@ class ScanAllResult(BaseModel):
     skipped: list[SkippedBranch]
 
 
+class Triage(BaseModel):
+    """A user's decision on a problem. It applies to every branch and survives rescans."""
+
+    status: TriageStatus
+    note: str | None
+    created_at: datetime
+
+
 class Finding(BaseModel):
     """A finding of the latest finished scan, including ones with state "fixed"."""
 
@@ -98,6 +108,27 @@ class Finding(BaseModel):
     remediation: str
     fingerprint: str
     state: FindingState
+    confidence: Confidence = Field(
+        description="How sure the rule is. Low-confidence findings never fail a PR check"
+    )
+    triage: Triage | None = Field(
+        description="Set when the user ignored it or marked it a false positive. "
+        "Triaged findings are left out of counts and score"
+    )
+
+
+class TriageUpdate(BaseModel):
+    """Body of PUT /api/repos/{id}/triage: one finding or a whole group."""
+
+    finding_ids: list[int] = Field(min_length=1, max_length=500)
+    status: TriageStatus
+    note: str | None = Field(None, max_length=500)
+
+
+class TriageClear(BaseModel):
+    """Body of DELETE /api/repos/{id}/triage (undo)."""
+
+    finding_ids: list[int] = Field(min_length=1, max_length=500)
 
 
 class TrendPoint(BaseModel):

@@ -11,8 +11,23 @@ from app.db import get_db
 from app.models import Finding as FindingRow
 from app.models import Repository, User
 from app.models import Scan as ScanRow
-from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_repo
-from app.schemas import Branch, ConnectRepo, Finding, Repo, RepoUpdate, TrendPoint
+from app.routers._contract import (
+    NOT_FOUND,
+    UNAUTHORIZED,
+    call_github,
+    not_implemented,
+    owned_repo,
+)
+from app.schemas import (
+    Branch,
+    ConnectRepo,
+    Finding,
+    Repo,
+    RepoUpdate,
+    TrendPoint,
+    TriageClear,
+    TriageUpdate,
+)
 from app.schemas.api import FindingState, ScannerName, Severity
 from app.security import current_user, decrypt, encrypt
 from app.services import github
@@ -202,9 +217,48 @@ def list_findings(
             remediation=f.remediation,
             fingerprint=f.fingerprint,
             state=f.state,
+            confidence=f.confidence,
+            triage=None,
         )
         for f in rows
     ]
+
+
+@router.put(
+    "/repos/{repo_id}/triage",
+    response_model=list[Finding],
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def triage_findings(
+    repo_id: int,
+    body: TriageUpdate,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[Finding]:
+    """Ignore findings or mark them false positives. Returns the updated findings.
+
+    The decision is stored per problem (fingerprint), so it covers every branch and
+    survives rescans. Counts and score of each branch's latest scan are recomputed.
+    An ID that is not a finding of this repository answers 404.
+    """
+    owned_repo(db, user, repo_id)
+    raise not_implemented()
+
+
+@router.delete(
+    "/repos/{repo_id}/triage",
+    response_model=list[Finding],
+    responses={**UNAUTHORIZED, **NOT_FOUND},
+)
+def clear_triage(
+    repo_id: int,
+    body: TriageClear,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[Finding]:
+    """Undo triage of findings. Returns the updated findings."""
+    owned_repo(db, user, repo_id)
+    raise not_implemented()
 
 
 @router.get(

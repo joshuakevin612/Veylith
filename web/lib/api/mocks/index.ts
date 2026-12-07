@@ -27,7 +27,7 @@ function finding(
 ): Finding {
   return {
     id, scan_id: 3, repository_id: 1, scanner, rule_id, severity, state, title,
-    file_path, line, snippet, remediation, fingerprint: `mock-${id}`,
+    file_path, line, snippet, remediation, fingerprint: `mock-${id}`, confidence: "medium", triage: null,
   };
 }
 

@@ -52,7 +52,7 @@
         "type": "object"
       },
       "Counts": {
-        "description": "Open findings per severity. Fixed findings are not counted.",
+        "description": "Open findings per severity. Fixed and triaged findings are not counted.",
         "properties": {
           "critical": {
             "title": "Critical",
@@ -83,6 +83,16 @@
       "Finding": {
         "description": "A finding of the latest finished scan, including ones with state \"fixed\".",
         "properties": {
+          "confidence": {
+            "description": "How sure the rule is. Low-confidence findings never fail a PR check",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
           "file_path": {
             "title": "File Path",
             "type": "string"
@@ -158,6 +168,17 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Triage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the user ignored it or marked it a false positive. Triaged findings are left out of counts and score"
           }
         },
         "required": [
@@ -173,7 +194,9 @@
           "snippet",
           "remediation",
           "fingerprint",
-          "state"
+          "state",
+          "confidence",
+          "triage"
         ],
         "title": "Finding",
         "type": "object"
@@ -563,6 +586,101 @@
           "counts"
         ],
         "title": "TrendPoint",
+        "type": "object"
+      },
+      "Triage": {
+        "description": "A user's decision on a problem. It applies to every branch and survives rescans.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "ignored",
+              "false_positive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "note",
+          "created_at"
+        ],
+        "title": "Triage",
+        "type": "object"
+      },
+      "TriageClear": {
+        "description": "Body of DELETE /api/repos/{id}/triage (undo).",
+        "properties": {
+          "finding_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Finding Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "finding_ids"
+        ],
+        "title": "TriageClear",
+        "type": "object"
+      },
+      "TriageUpdate": {
+        "description": "Body of PUT /api/repos/{id}/triage: one finding or a whole group.",
+        "properties": {
+          "finding_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Finding Ids",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "ignored",
+              "false_positive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_ids",
+          "status"
+        ],
+        "title": "TriageUpdate",
         "type": "object"
       },
       "ValidationError": {
@@ -1470,6 +1588,130 @@
           }
         },
         "summary": "List Trends",
+        "tags": [
+          "repos"
+        ]
+      }
+    },
+    "/api/repos/{repo_id}/triage": {
+      "delete": {
+        "description": "Undo triage of findings. Returns the updated findings.",
+        "operationId": "clear_triage_api_repos__repo_id__triage_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageClear"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Finding"
+                  },
+                  "title": "Response Clear Triage Api Repos  Repo Id  Triage Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Triage",
+        "tags": [
+          "repos"
+        ]
+      },
+      "put": {
+        "description": "Ignore findings or mark them false positives. Returns the updated findings.\n\nThe decision is stored per problem (fingerprint), so it covers every branch and\nsurvives rescans. Counts and score of each branch's latest scan are recomputed.\nAn ID that is not a finding of this repository answers 404.",
+        "operationId": "triage_findings_api_repos__repo_id__triage_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriageUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Finding"
+                  },
+                  "title": "Response Triage Findings Api Repos  Repo Id  Triage Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Triage Findings",
         "tags": [
           "repos"
         ]

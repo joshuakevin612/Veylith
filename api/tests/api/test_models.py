@@ -10,6 +10,7 @@ def test_all_tables_registered() -> None:
         "repositories",
         "scans",
         "findings",
+        "finding_triage",
         "webhook_deliveries",
     }
 

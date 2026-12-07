@@ -6,6 +6,7 @@ from app.db import Base
 SEVERITIES = ("critical", "high", "medium", "low")
 SCANNERS = ("secrets", "deps", "sast")
 FINDING_STATES = ("new", "existing", "fixed")
+CONFIDENCES = ("high", "medium", "low")
 
 
 class Finding(Base):
@@ -29,8 +30,11 @@ class Finding(Base):
     remediation: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)
     state: Mapped[str] = mapped_column(String(10))
+    # How sure the rule is. Scanners that do not set it yet get the database default.
+    confidence: Mapped[str] = mapped_column(String(10), default="medium", server_default="medium")
 
     __table_args__ = (
+        CheckConstraint(f"confidence IN {CONFIDENCES}", name="confidence"),
         CheckConstraint(f"scanner IN {SCANNERS}", name="scanner"),
         CheckConstraint(f"severity IN {SEVERITIES}", name="severity"),
         CheckConstraint(f"state IN {FINDING_STATES}", name="state"),
