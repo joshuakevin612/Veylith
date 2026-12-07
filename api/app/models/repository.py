@@ -27,6 +27,8 @@ class Repository(Base):
     # Per-repo HMAC secret, Fernet-encrypted like the access token.
     webhook_secret: Mapped[str] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Opt-in: scan pushes to every branch, not only the default branch.
+    scan_all_branches: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
