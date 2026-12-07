@@ -52,7 +52,12 @@ def test_callback_creates_user_and_session(
 
     me = client.get("/api/me")
     assert me.status_code == 200
-    assert me.json() == {"id": user.id, "login": "octo", "avatar_url": "https://a/42"}
+    assert me.json() == {
+        "id": user.id,
+        "login": "octo",
+        "avatar_url": "https://a/42",
+        "has_personal_token": False,
+    }
 
 
 def test_callback_rejects_wrong_state(client: TestClient, db: Session, fake_github: None) -> None:

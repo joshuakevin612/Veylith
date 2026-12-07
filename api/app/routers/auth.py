@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.routers._contract import UNAUTHORIZED
-from app.schemas import Me
+from app.routers._contract import UNAUTHORIZED, not_implemented
+from app.schemas import GithubTokenIn, Me
 from app.security import (
     SESSION_COOKIE,
     SESSION_DAYS,
@@ -120,7 +120,37 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
 
 @router.get("/me", response_model=Me, responses=UNAUTHORIZED)
 def me(user: User = Depends(current_user)) -> Me:
-    return Me(id=user.id, login=user.login, avatar_url=user.avatar_url)
+    return _me(user)
+
+
+def _me(user: User) -> Me:
+    return Me(
+        id=user.id,
+        login=user.login,
+        avatar_url=user.avatar_url,
+        has_personal_token=user.personal_token is not None,
+    )
+
+
+BAD_TOKEN = {400: {"description": "GitHub rejected the token, or it belongs to another user"}}
+
+
+@router.put("/me/github-token", response_model=Me, responses={**UNAUTHORIZED, **BAD_TOKEN})
+def set_github_token(
+    body: GithubTokenIn, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> Me:
+    """Use your own personal access token for GitHub calls instead of the sign-in token.
+
+    Checked with GitHub: it must belong to the signed-in user. Stored encrypted; never
+    returned or logged. A token GitHub later rejects is an error, with no fallback.
+    """
+    raise not_implemented()
+
+
+@router.delete("/me/github-token", response_model=Me, responses=UNAUTHORIZED)
+def remove_github_token(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Me:
+    """Go back to the sign-in token for GitHub calls."""
+    raise not_implemented()
 
 
 @router.delete("/me", status_code=204, responses=UNAUTHORIZED)
