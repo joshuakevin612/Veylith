@@ -17,6 +17,7 @@ TIMEOUT = httpx.Timeout(10.0)
 TARBALL_TIMEOUT = httpx.Timeout(30.0, read=60.0)
 MAX_REPO_PAGES = 10
 MAX_BRANCH_PAGES = 10
+STATUS_CONTEXT = "veylith"
 
 
 class GitHubError(Exception):
@@ -220,6 +221,26 @@ def delete_hook(token: str, full_name: str, hook_id: int) -> None:
     )
     if response.status_code != 404:
         _check(response, "delete hook")
+
+
+def create_status(
+    token: str, full_name: str, sha: str, state: str, description: str, target_url: str
+) -> None:
+    """Set the "veylith" commit status (shown as a check on pull requests)."""
+    _check(
+        httpx.post(
+            f"{API}/repos/{_repo_path(full_name)}/statuses/{quote(sha, safe='')}",
+            json={
+                "state": state,
+                "description": description[:140],
+                "target_url": target_url,
+                "context": STATUS_CONTEXT,
+            },
+            headers=_headers(token),
+            timeout=TIMEOUT,
+        ),
+        "create status",
+    )
 
 
 def revoke_grant(client_id: str, client_secret: str, token: str) -> None:
