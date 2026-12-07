@@ -6,6 +6,7 @@ Changing anything here changes api/openapi.json, so it is a contract change.
 
 from app.schemas.api import (
     Branch,
+    Confidence,
     ConnectRepo,
     Counts,
     Finding,
@@ -23,10 +24,15 @@ from app.schemas.api import (
     SkippedBranch,
     Summary,
     TrendPoint,
+    Triage,
+    TriageClear,
+    TriageStatus,
+    TriageUpdate,
 )
 
 __all__ = [
     "Branch",
+    "Confidence",
     "ConnectRepo",
     "Counts",
     "Finding",
@@ -44,4 +50,8 @@ __all__ = [
     "Severity",
     "Summary",
     "TrendPoint",
+    "Triage",
+    "TriageClear",
+    "TriageStatus",
+    "TriageUpdate",
 ]

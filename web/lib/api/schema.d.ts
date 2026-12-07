@@ -313,6 +313,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repos/{repo_id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Triage Findings
+         * @description Ignore findings or mark them false positives. Returns the updated findings.
+         *
+         *     The decision is stored per problem (fingerprint), so it covers every branch and
+         *     survives rescans. Counts and score of each branch's latest scan are recomputed.
+         *     An ID that is not a finding of this repository answers 404.
+         */
+        put: operations["triage_findings_api_repos__repo_id__triage_put"];
+        post?: never;
+        /**
+         * Clear Triage
+         * @description Undo triage of findings. Returns the updated findings.
+         */
+        delete: operations["clear_triage_api_repos__repo_id__triage_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{scan_id}": {
         parameters: {
             query?: never;
@@ -375,7 +403,7 @@ export interface components {
         };
         /**
          * Counts
-         * @description Open findings per severity. Fixed findings are not counted.
+         * @description Open findings per severity. Fixed and triaged findings are not counted.
          */
         Counts: {
             /** Critical */
@@ -392,6 +420,12 @@ export interface components {
          * @description A finding of the latest finished scan, including ones with state "fixed".
          */
         Finding: {
+            /**
+             * Confidence
+             * @description How sure the rule is. Low-confidence findings never fail a PR check
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
             /** File Path */
             file_path: string;
             /** Fingerprint */
@@ -430,6 +464,8 @@ export interface components {
             state: "new" | "existing" | "fixed";
             /** Title */
             title: string;
+            /** @description Set when the user ignored it or marked it a false positive. Triaged findings are left out of counts and score */
+            triage: components["schemas"]["Triage"] | null;
         };
         /**
          * GithubRepo
@@ -589,6 +625,47 @@ export interface components {
             scan_id: number;
             /** Score */
             score: number;
+        };
+        /**
+         * Triage
+         * @description A user's decision on a problem. It applies to every branch and survives rescans.
+         */
+        Triage: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ignored" | "false_positive";
+        };
+        /**
+         * TriageClear
+         * @description Body of DELETE /api/repos/{id}/triage (undo).
+         */
+        TriageClear: {
+            /** Finding Ids */
+            finding_ids: number[];
+        };
+        /**
+         * TriageUpdate
+         * @description Body of PUT /api/repos/{id}/triage: one finding or a whole group.
+         */
+        TriageUpdate: {
+            /** Finding Ids */
+            finding_ids: number[];
+            /** Note */
+            note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ignored" | "false_positive";
         };
         /** ValidationError */
         ValidationError: {
@@ -1274,6 +1351,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrendPoint"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_findings_api_repos__repo_id__triage_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Finding"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_triage_api_repos__repo_id__triage_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageClear"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Finding"][];
                 };
             };
             /** @description Not signed in */
