@@ -12,7 +12,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.models import Repository, User
-from app.security import decrypt
+from app.security import github_token
 from app.services import github
 from app.services.scans import latest_scan, queue_scan
 
@@ -28,7 +28,7 @@ def catch_up(db: Session, user: User, repos: list[Repository]) -> None:
     if not due:
         return
     try:
-        token = decrypt(user.access_token)
+        token = github_token(user)
     except RuntimeError:
         return
     queued = False

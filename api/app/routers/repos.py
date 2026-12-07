@@ -26,7 +26,7 @@ from app.schemas import (
     TriageUpdate,
 )
 from app.schemas.api import FindingState, ScannerName, Severity
-from app.security import current_user, decrypt, encrypt
+from app.security import current_user, encrypt, github_token
 from app.services import github
 from app.services.catchup import catch_up
 from app.services.scans import counts_of, latest_scan, queue_scan, repo_out, scan_out
@@ -66,7 +66,7 @@ def connect_repo(
 ) -> Repo:
     """Install the webhook and queue an initial scan."""
     hook_url = _webhook_url()
-    token = decrypt(user.access_token)
+    token = github_token(user)
     gh = call_github(github.get_repo, token, body.github_repo_id)
     if not gh.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You need admin rights on this repository")
@@ -130,7 +130,7 @@ def list_branches(
 ) -> list[Branch]:
     """The repository's branches with their head commit and last scan. Default branch first."""
     repo = owned_repo(db, user, repo_id)
-    branches = call_github(github.list_branches, decrypt(user.access_token), repo.full_name)
+    branches = call_github(github.list_branches, github_token(user), repo.full_name)
     branches.sort(key=lambda b: b.name != repo.default_branch)
     newest_per_branch = (
         select(func.max(ScanRow.id))
@@ -170,7 +170,7 @@ def disconnect_repo(
     removed = True
     if repo.webhook_id is not None:
         try:
-            github.delete_hook(decrypt(user.access_token), repo.full_name, repo.webhook_id)
+            github.delete_hook(github_token(user), repo.full_name, repo.webhook_id)
         except (github.GitHubError, httpx.HTTPError, OSError, RuntimeError) as exc:
             log.warning("disconnect: hook of repo %s not removed: %s", repo.id, type(exc).__name__)
             removed = False

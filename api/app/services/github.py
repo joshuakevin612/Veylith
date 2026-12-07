@@ -28,6 +28,10 @@ class GitHubAuthError(GitHubError):
     """The stored token was rejected (revoked or expired)."""
 
 
+class GitHubForbiddenError(GitHubError):
+    """GitHub answered 403 (for example a token without the needed permission)."""
+
+
 class GitHubNotFoundError(GitHubError):
     """GitHub answered 404 (for example a branch that does not exist)."""
 
@@ -79,6 +83,8 @@ def _headers(token: str | None = None) -> dict[str, str]:
 def _check(response: httpx.Response, what: str) -> httpx.Response:
     if response.status_code == 401:
         raise GitHubAuthError(f"{what}: token rejected")
+    if response.status_code == 403:
+        raise GitHubForbiddenError(f"{what} failed: 403")
     if response.status_code == 404:
         raise GitHubNotFoundError(f"{what} failed: 404")
     if not response.is_success:

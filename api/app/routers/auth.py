@@ -3,7 +3,7 @@
 import logging
 
 import httpx
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.routers._contract import UNAUTHORIZED, not_implemented
+from app.routers._contract import UNAUTHORIZED
 from app.schemas import GithubTokenIn, Me
 from app.security import (
     SESSION_COOKIE,
@@ -144,13 +144,28 @@ def set_github_token(
     Checked with GitHub: it must belong to the signed-in user. Stored encrypted; never
     returned or logged. A token GitHub later rejects is an error, with no fallback.
     """
-    raise not_implemented()
+    token = body.token.get_secret_value().strip()
+    try:
+        owner = github.get_user(token)
+    except github.GitHubError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "GitHub rejected this token") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "GitHub request failed") from exc
+    if owner.id != user.github_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "This token belongs to another GitHub account"
+        )
+    user.personal_token = encrypt(token)
+    db.commit()
+    return _me(user)
 
 
 @router.delete("/me/github-token", response_model=Me, responses=UNAUTHORIZED)
 def remove_github_token(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Me:
     """Go back to the sign-in token for GitHub calls."""
-    raise not_implemented()
+    user.personal_token = None
+    db.commit()
+    return _me(user)
 
 
 @router.delete("/me", status_code=204, responses=UNAUTHORIZED)

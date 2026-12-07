@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.models import Finding, Repository, Scan, User, WebhookDelivery
-from app.security import decrypt
+from app.security import PersonalToken, github_token
 from app.services import github, status
 from app.services.scans import baseline_scan, prune_findings
 from app.services.scoring import classify
@@ -64,13 +64,15 @@ def run_scanners(repo_dir: Path) -> list[dict]:
 SCAN_RUNNER: Callable[[Path], list[dict]] = run_scanners
 
 
-def _safe_error(exc: BaseException) -> str:
+def _safe_error(exc: BaseException, personal: bool = False) -> str:
     """A message that can be stored and shown. Never str() of an unknown exception:
     it could carry file content from the scanned repository."""
     if isinstance(exc, UnsafeArchiveError | github.TooLargeError):
         return str(exc)
     if isinstance(exc, ScanTimeoutError):
         return f"scan took longer than {SCAN_TIMEOUT_SECONDS} seconds"
+    if personal and isinstance(exc, github.GitHubAuthError | github.GitHubForbiddenError):
+        return "GitHub rejected your personal token; replace or remove it in Settings"
     if isinstance(exc, github.GitHubAuthError):
         return "GitHub access expired; sign in again"
     if isinstance(exc, github.GitHubError):
@@ -159,7 +161,7 @@ def process(db: Session, scan: Scan) -> None:
     try:
         if repo is None or user is None:
             raise github.GitHubError("repository no longer connected")
-        token = decrypt(user.access_token)
+        token = github_token(user)
         if checks:
             status.post(token, repo, scan, "pending", "Veylith is scanning this commit")
         with tempfile.TemporaryDirectory(prefix="veylith-") as tmp:
@@ -179,7 +181,7 @@ def process(db: Session, scan: Scan) -> None:
         db.rollback()
         scan = db.get(Scan, scan_id)
         scan.status = "failed"
-        scan.error = _safe_error(exc)
+        scan.error = _safe_error(exc, isinstance(token, PersonalToken))
         scan.finished_at = datetime.now(UTC)
         db.commit()
         log.warning("scan %s failed: %s", scan_id, type(exc).__name__)
