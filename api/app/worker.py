@@ -22,8 +22,9 @@ from app.models import Finding, Repository, Scan, User
 from app.security import decrypt
 from app.services import github
 from app.services.scans import baseline_scan, prune_findings
-from app.services.scoring import classify, score
+from app.services.scoring import classify
 from app.services.tarball import UnsafeArchiveError, extract
+from app.services.triage import apply_counts, triage_by_fingerprint
 
 log = logging.getLogger("veylith.worker")
 
@@ -113,10 +114,12 @@ def save_results(db: Session, scan: Scan, raw: list[dict], default_branch: str) 
         )
 
     states, gone = classify((f["fingerprint"] for f in raw), (f.fingerprint for f in previous))
+    triaged = triage_by_fingerprint(db, scan.repository_id)
     counts = dict.fromkeys(SEVERITIES, 0)
     for data, state in zip(raw, states, strict=True):
         db.add(Finding(scan_id=scan.id, repository_id=scan.repository_id, state=state, **data))
-        counts[data["severity"]] += 1
+        if data["fingerprint"] not in triaged:
+            counts[data["severity"]] += 1
 
     for old in previous:
         if gone[old.fingerprint] > 0:
@@ -134,13 +137,12 @@ def save_results(db: Session, scan: Scan, raw: list[dict], default_branch: str) 
                     snippet=old.snippet,
                     remediation=old.remediation,
                     fingerprint=old.fingerprint,
+                    confidence=old.confidence,
                     state="fixed",
                 )
             )
 
-    scan.critical, scan.high = counts["critical"], counts["high"]
-    scan.medium, scan.low = counts["medium"], counts["low"]
-    scan.score = score(counts)
+    apply_counts(scan, counts)
     scan.status = "done"
     scan.error = None
     scan.finished_at = datetime.now(UTC)
