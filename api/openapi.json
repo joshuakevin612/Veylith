@@ -1210,7 +1210,7 @@
     },
     "/api/repos/{repo_id}/scan": {
       "post": {
-        "description": "Queue a manual scan of a branch's HEAD. Returns the queued scan.\n\nIf a scan of that branch is already queued or running, that one is returned instead.\nThe one-minute cooldown is per branch.",
+        "description": "Queue a manual scan of a branch's HEAD. Returns the queued scan.\n\nIf a scan of that branch is already queued or running, that one is returned instead.\nThe one-minute cooldown is per branch. An unknown branch answers 404.",
         "operationId": "start_scan_api_repos__repo_id__scan_post",
         "parameters": [
           {
@@ -1258,6 +1258,9 @@
           "404": {
             "description": "Not found for this user"
           },
+          "409": {
+            "description": "Repository is disconnected"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1269,7 +1272,7 @@
             "description": "Validation Error"
           },
           "429": {
-            "description": "A manual scan was started less than a minute ago"
+            "description": "A manual scan of this branch started less than a minute ago"
           }
         },
         "summary": "Start Scan",
@@ -1280,7 +1283,7 @@
     },
     "/api/repos/{repo_id}/scan-all": {
       "post": {
-        "description": "Queue a manual scan of every branch, at most 20 (default branch first).\n\nBranches over the cap, already scanned at their head, or in their cooldown are\nlisted in `skipped`.",
+        "description": "Queue a manual scan of every branch, at most 20 (default branch first).\n\nBranches over the cap, already scanned at their head, or in their cooldown are\nlisted in `skipped`. A branch with a scan already queued or running returns that scan.",
         "operationId": "scan_all_branches_api_repos__repo_id__scan_all_post",
         "parameters": [
           {
@@ -1309,6 +1312,9 @@
           },
           "404": {
             "description": "Not found for this user"
+          },
+          "409": {
+            "description": "Repository is disconnected"
           },
           "422": {
             "content": {

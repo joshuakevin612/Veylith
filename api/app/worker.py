@@ -21,6 +21,7 @@ from app.db import SessionLocal
 from app.models import Finding, Repository, Scan, User
 from app.security import decrypt
 from app.services import github
+from app.services.scans import baseline_scan, prune_findings
 from app.services.scoring import classify, score
 from app.services.tarball import UnsafeArchiveError, extract
 
@@ -94,18 +95,13 @@ def claim_next(db: Session) -> Scan | None:
     return scan
 
 
-def save_results(db: Session, scan: Scan, raw: list[dict]) -> None:
-    """Store findings with new/existing state, carry over fixed ones, score the scan."""
-    previous_scan = db.scalar(
-        select(Scan)
-        .where(
-            Scan.repository_id == scan.repository_id,
-            Scan.status == "done",
-            Scan.id != scan.id,
-        )
-        .order_by(Scan.id.desc())
-        .limit(1)
-    )
+def save_results(db: Session, scan: Scan, raw: list[dict], default_branch: str) -> None:
+    """Store findings with new/existing state, carry over fixed ones, score the scan.
+
+    The diff is against the previous finished scan of the same branch; a branch's first
+    scan is compared with the default branch (see services.scans.baseline_scan).
+    """
+    previous_scan = baseline_scan(db, scan, default_branch)
     previous: list[Finding] = []
     if previous_scan is not None:
         previous = list(
@@ -166,7 +162,9 @@ def process(db: Session, scan: Scan) -> None:
             root = extract(archive, Path(tmp) / "src")
             archive.unlink()
             raw = SCAN_RUNNER(root)
-        save_results(db, scan, raw)
+        save_results(db, scan, raw, repo.default_branch)
+        db.flush()
+        prune_findings(db, scan.repository_id, scan.branch)
         db.commit()
         log.info("scan %s done: score %s", scan.id, scan.score)
     except Exception as exc:  # noqa: BLE001 - any failure must end as "failed", never as clean

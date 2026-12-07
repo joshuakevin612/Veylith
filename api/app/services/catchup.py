@@ -39,7 +39,7 @@ def catch_up(db: Session, user: User, repos: list[Repository]) -> None:
         except (github.GitHubError, httpx.HTTPError, OSError) as exc:
             log.info("catch-up skipped for repo %s: %s", repo.id, type(exc).__name__)
             continue
-        last = latest_scan(db, repo.id)
+        last = latest_scan(db, repo.id, repo.default_branch)
         if last is None or last.commit_sha != head:
             queue_scan(db, repo, head, repo.default_branch, "push")
             queued = True

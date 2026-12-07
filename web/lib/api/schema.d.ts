@@ -241,7 +241,7 @@ export interface paths {
          * @description Queue a manual scan of a branch's HEAD. Returns the queued scan.
          *
          *     If a scan of that branch is already queued or running, that one is returned instead.
-         *     The one-minute cooldown is per branch.
+         *     The one-minute cooldown is per branch. An unknown branch answers 404.
          */
         post: operations["start_scan_api_repos__repo_id__scan_post"];
         delete?: never;
@@ -264,7 +264,7 @@ export interface paths {
          * @description Queue a manual scan of every branch, at most 20 (default branch first).
          *
          *     Branches over the cap, already scanned at their head, or in their cooldown are
-         *     listed in `skipped`.
+         *     listed in `skipped`. A branch with a scan already queued or running returns that scan.
          */
         post: operations["scan_all_branches_api_repos__repo_id__scan_all_post"];
         delete?: never;
@@ -1128,6 +1128,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Repository is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1137,7 +1144,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description A manual scan was started less than a minute ago */
+            /** @description A manual scan of this branch started less than a minute ago */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1175,6 +1182,13 @@ export interface operations {
             };
             /** @description Not found for this user */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Repository is disconnected */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

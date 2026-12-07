@@ -23,7 +23,7 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)) -
     totals = {"critical": 0, "high": 0, "medium": 0, "low": 0}
     scores: list[int] = []
     for repo in repos:
-        done = latest_scan(db, repo.id, done_only=True)
+        done = latest_scan(db, repo.id, repo.default_branch, done_only=True)
         if done is None:
             continue
         scores.append(done.score or 0)
