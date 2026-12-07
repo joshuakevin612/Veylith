@@ -2,12 +2,14 @@
 
 Veylith scans a user's GitHub repositories on every push (secrets, vulnerable dependencies, insecure code patterns) and shows the results on a dashboard. Full plan and milestones: [docs/PLAN.md](docs/PLAN.md). Read it before starting a milestone.
 
+**Current work and who does what: [docs/NEXT_FEATURES.md](docs/NEXT_FEATURES.md).** Read it before starting a task.
+
 Open notes between the two developers: [docs/HANDOFF_FOR_DEV_A.md](docs/HANDOFF_FOR_DEV_A.md). Dev A's agent: read it before starting work.
 
 Two developers work in this repo at the same time, each with an AI agent. **Ask the human which developer they are (Dev A or Dev B) if it is not obvious, then stay inside that developer's folders.**
 
-- Dev A (Platform): _name here_
-- Dev B (Scanners and Dashboard): _name here_
+- Dev A (Platform): Harsha
+- Dev B (Scanners and Dashboard): Joshua
 
 ## Ownership map
 
