@@ -29,3 +29,19 @@
   title: SQL query built with a template string
   pattern: '`[^`]{0,100}\b(?:SELECT\b[^`]{0,200}\bFROM|INSERT\s{1,5}INTO|UPDATE\b[^`]{0,100}\bSET|DELETE\s{1,5}FROM)\b[^`]{0,200}\$\{'
   remediation: Use parameterised queries instead of putting values into the SQL text.
+- id: js-sql-injection
+  severity: high
+  title: SQL query built by adding strings
+  pattern: '(["''])(?P<text>(?:(?!\1).){0,300})\1\s{0,5}\+\s{0,5}[A-Za-z_$(]'
+  contains: '\b(?:SELECT\b.{0,200}?\bFROM|INSERT\s{1,5}INTO|UPDATE\b.{0,100}?\bSET|DELETE\s{1,5}FROM)\b'
+  remediation: Use parameterised queries instead of putting values into the SQL text.
+- id: js-tls-verify-disabled
+  severity: medium
+  title: TLS certificate verification is disabled
+  pattern: '\brejectUnauthorized\s{0,5}:\s{0,5}false\b'
+  remediation: Remove rejectUnauthorized false, or pass your certificate authority in the ca option.
+- id: js-jwt-none
+  severity: high
+  title: JWT algorithm "none" accepts unsigned tokens
+  pattern: '\balgorithms?\s{0,5}:\s{0,5}(?:\[[^\]]{0,100})?["''](?i:none)["'']'
+  remediation: Allow only the signed algorithm you use, for example HS256 or RS256.

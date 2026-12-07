@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.scanners.base import Finding, ScannerName, Severity, make_fingerprint
+from app.scanners.base import Confidence, Finding, ScannerName, Severity, make_fingerprint
 from app.scanners.files import LINE_BREAK, TextFile, iter_text_files
 
 logger = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ class Rule:
     long_lines: bool = True
     needs_key_body: bool = False
     remediation: str = REMEDIATION
+    confidence: Confidence = "medium"
 
 
 def shannon_entropy(value: str) -> float:
@@ -158,6 +159,7 @@ def _token(rule_id: str, severity: Severity, title: str, regex: str, keep_start:
         keep_start=keep_start,
         keep_end=4,
         accept=_not_documentation_example,
+        confidence="high",
     )
 
 
@@ -172,6 +174,7 @@ RULES: list[Rule] = [
         "Private key committed to the repository",
         re.compile(r"(?P<secret>-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----)"),
         needs_key_body=True,
+        confidence="high",
     ),
     _token("aws-access-key-id", "critical", "AWS access key ID", r"(?:AKIA|ASIA)[0-9A-Z]{16}", 4),
     Rule(
@@ -183,6 +186,7 @@ RULES: list[Rule] = [
             r"(?P<secret>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])",
             re.IGNORECASE,
         ),
+        confidence="high",
         accept=_not_documentation_example,
     ),
     _token("github-token", "critical", "GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,255}", 6),
@@ -203,6 +207,7 @@ RULES: list[Rule] = [
             r"T[A-Z0-9]{6,20}/B[A-Z0-9]{6,20}/[A-Za-z0-9]{20,40})"
         ),
         keep_start=34,
+        confidence="high",
         accept=_not_documentation_example,
     ),
     _token(
@@ -266,6 +271,7 @@ RULES: list[Rule] = [
         accept=_high_entropy,
         long_lines=False,
         remediation="If this is a credential: " + REMEDIATION,
+        confidence="low",
     ),
 ]
 
@@ -375,5 +381,6 @@ class SecretsScanner:
                     line=index + 1,
                     snippet=snippet,
                     remediation=rule.remediation,
+                    confidence=rule.confidence,
                     fingerprint=make_fingerprint(self.name, rule.rule_id, file.path, identity),
                 )

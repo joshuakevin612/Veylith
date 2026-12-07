@@ -5,6 +5,7 @@ import pytest
 from app.scanners.base import Finding
 from app.scanners.sast import SastScanner
 from tests.fixtures import build_vulnerable_app as demo
+from tests.fixtures.sast_samples import SAMPLES
 
 
 def scan(tmp_path: Path, name: str, content: str) -> list[Finding]:
@@ -84,3 +85,23 @@ def test_snippets_never_contain_secrets(tmp_path: Path) -> None:
     [finding] = scan(tmp_path, "a.py", code)
     assert demo.GITHUB_TOKEN not in finding.snippet
     assert demo.DB_PASSWORD not in finding.snippet
+
+
+@pytest.mark.parametrize(("name", "code", "rule_id"), SAMPLES)
+def test_labelled_samples(tmp_path: Path, name: str, code: str, rule_id: str | None) -> None:
+    assert [f.rule_id for f in scan(tmp_path, name, code)] == ([rule_id] if rule_id else [])
+
+
+@pytest.mark.parametrize(
+    ("path", "confidence"),
+    [
+        ("app.py", "medium"),
+        ("tests/app.py", "low"),
+        ("test_app.py", "low"),
+        ("latest/a.py", "medium"),
+    ],
+)
+def test_confidence_is_low_in_test_files(tmp_path: Path, path: str, confidence: str) -> None:
+    (tmp_path / path).parent.mkdir(exist_ok=True)
+    [finding] = scan(tmp_path, path, "eval(x)")
+    assert finding.confidence == confidence

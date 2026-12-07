@@ -4,7 +4,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Iterable
 
-from app.scanners.base import Finding, ScannerName, Severity, make_fingerprint
+from app.scanners.base import Confidence, Finding, ScannerName, Severity, make_fingerprint
 from app.scanners.files import TextFile
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,7 @@ class FindingFactory:
         line: int | None,
         snippet: str,
         remediation: str,
+        confidence: Confidence = "medium",
     ) -> Finding:
         self._seen[rule_id, snippet] += 1
         repeat = self._seen[rule_id, snippet]
@@ -39,6 +40,7 @@ class FindingFactory:
             line=line,
             snippet=snippet,
             remediation=remediation,
+            confidence=confidence,
             fingerprint=make_fingerprint(self.scanner, rule_id, self.file_path, identity),
         )
 

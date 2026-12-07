@@ -86,13 +86,13 @@ Users can scan one branch, scan all branches, and opt in per repo to scan pushes
 
 ### J1. Branch scanning, dashboard (after H1)
 
-- [ ] Branch picker, "Scan all branches" button, and the all-branches switch.
+- [x] Branch picker, "Scan all branches" button, and the all-branches switch.
 
 ### J2. Confidence, triage and grouping (after H2)
 
-- [ ] Contract PR: `confidence` (`high`, `medium`, `low`; default `medium`) on `Finding` in `scanners/base.py`, set per rule. Not part of the fingerprint.
-- [ ] Dashboard: confidence badge and filter; Ignore, False positive and Undo; triaged findings hidden by default.
-- [ ] Group the same problem into one row (`components/dashboard/findings.tsx`):
+- [x] Contract PR: `confidence` (`high`, `medium`, `low`; default `medium`) on `Finding` in `scanners/base.py`, set per rule. Not part of the fingerprint.
+- [x] Dashboard: confidence badge and filter; Ignore, False positive and Undo; triaged findings hidden by default.
+- [x] Group the same problem into one row (`components/dashboard/findings.tsx`):
   - Key: scanner + rule_id. For dependencies: the snippet (`name@version`), since one upgrade fixes all its advisories.
   - Row shows title, worst severity, number of places and files, and how many are new.
   - Opening it lists each location with snippet and GitHub link, with previous and next.
@@ -103,24 +103,24 @@ Users can scan one branch, scan all branches, and opt in per repo to scan pushes
 
 ### J3. Account actions, dashboard (after H3)
 
-- [ ] "Delete account" with a confirmation step.
-- [ ] Show the message when a disconnected repo's webhook could not be removed.
+- [x] "Delete account" with a confirmation step.
+- [x] Show the message when a disconnected repo's webhook could not be removed.
 
 ### J4. Better code checks
 
-- [ ] First add labelled safe and unsafe examples in `api/tests/fixtures/`, to count false alarms and misses before and after.
-- [ ] Fewer false alarms: skip `eval` and SQL on variables that are only constants; handle multi-line JS comments; lower confidence in test and example files.
-- [ ] Fewer misses: SQL built into a variable and run later; `os.system`, `os.popen`, `marshal.loads`, JWT verification off; `rejectUnauthorized: false`, JWT `none`.
-- [ ] Say in the README that the checks do not follow data across files.
+- [x] First add labelled safe and unsafe examples in `api/tests/fixtures/`, to count false alarms and misses before and after.
+- [x] Fewer false alarms: skip `eval` and SQL on variables that are only constants; handle multi-line JS comments; lower confidence in test and example files.
+- [x] Fewer misses: SQL built into a variable and run later; `os.system`, `os.popen`, `marshal.loads`, JWT verification off; `rejectUnauthorized: false`, JWT `none`.
+- [x] Say in the README that the checks do not follow data across files.
 
 ### J5. More lockfiles
 
-- [ ] `yarn.lock`, `pnpm-lock.yaml`, `uv.lock` and `go.mod` (OSV ecosystem `Go`) in `scanners/deps/parsers.py`, with tests.
+- [x] `yarn.lock`, `pnpm-lock.yaml`, `uv.lock` and `go.mod` (OSV ecosystem `Go`) in `scanners/deps/parsers.py`, with tests.
 
 ### J6. Own token, settings page (after H5)
 
-- [ ] Add and remove the token. List the permissions needed: Contents read, Metadata read, Webhooks read and write, Commit statuses write.
-- [ ] Say that sign-in still grants the same access; the token only limits what Veylith uses.
+- [x] Add and remove the token. List the permissions needed: Contents read, Metadata read, Webhooks read and write, Commit statuses write.
+- [x] Say that sign-in still grants the same access; the token only limits what Veylith uses.
 
 ## Done when
 

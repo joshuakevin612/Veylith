@@ -42,6 +42,7 @@ class DepsScanner:
                         entry.line,
                         f"{name}@{version}",
                         remediation,
+                        "high",
                     )
                 )
         return findings

@@ -7,6 +7,12 @@ Continuous security scanning for GitHub repositories. Sign in with GitHub, pick 
 - [docs/PLAN.md](docs/PLAN.md) — architecture, who owns what, milestones
 - [CLAUDE.md](CLAUDE.md) — rules for AI coding agents working in this repo
 
+## What the checks cover
+
+- Secrets in files, matched by known formats and suspicious names.
+- Known vulnerabilities in `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `poetry.lock`, `uv.lock` and `go.mod`, using OSV.dev.
+- Insecure patterns in Python, JavaScript and TypeScript. These checks look at one file at a time and do not follow data across files, so they can miss problems and raise false alarms.
+
 ## First-time setup
 
 You need Git, Docker Desktop, Node 20+ and [uv](https://docs.astral.sh/uv/) (`pip install uv`).
