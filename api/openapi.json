@@ -80,6 +80,34 @@
         "title": "Counts",
         "type": "object"
       },
+      "Disconnected": {
+        "description": "DELETE /api/repos/{id}: the repository is no longer monitored.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to do by hand, when something could not be done",
+            "title": "Message"
+          },
+          "webhook_removed": {
+            "description": "False when GitHub refused to delete the webhook",
+            "title": "Webhook Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "webhook_removed",
+          "message"
+        ],
+        "title": "Disconnected",
+        "type": "object"
+      },
       "Finding": {
         "description": "A finding of the latest finished scan, including ones with state \"fixed\".",
         "properties": {
@@ -806,7 +834,7 @@
     },
     "/api/auth/logout": {
       "post": {
-        "description": "Clear the session cookie.",
+        "description": "Sign out everywhere: ends every session of the user and clears the cookie.",
         "operationId": "logout_api_auth_logout_post",
         "responses": {
           "204": {
@@ -896,6 +924,22 @@
       }
     },
     "/api/me": {
+      "delete": {
+        "description": "Delete the account: remove every webhook, revoke Veylith's GitHub authorisation\nwhere possible, then delete the user and all repositories, scans and findings.\nClears the session cookie.",
+        "operationId": "delete_account_api_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "auth"
+        ]
+      },
       "get": {
         "operationId": "me_api_me_get",
         "responses": {
@@ -995,7 +1039,7 @@
     },
     "/api/repos/{repo_id}": {
       "delete": {
-        "description": "Remove the webhook and stop monitoring. Scan history is kept.",
+        "description": "Remove the webhook and stop monitoring. Scan history is kept.\n\nThe repository is disconnected even when GitHub refuses to delete the webhook;\n`webhook_removed` is then false and `message` says to remove it by hand.",
         "operationId": "disconnect_repo_api_repos__repo_id__delete",
         "parameters": [
           {
@@ -1009,7 +1053,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disconnected"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "401": {

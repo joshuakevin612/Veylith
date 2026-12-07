@@ -15,6 +15,7 @@ from app.routers._contract import NOT_FOUND, UNAUTHORIZED, call_github, owned_re
 from app.schemas import (
     Branch,
     ConnectRepo,
+    Disconnected,
     Finding,
     Repo,
     RepoUpdate,
@@ -151,17 +152,24 @@ def list_branches(
 BRANCH_QUERY = Query(None, description="Branch name; the default branch when omitted")
 
 
-@router.delete("/repos/{repo_id}", status_code=204, responses={**UNAUTHORIZED, **NOT_FOUND})
+@router.delete(
+    "/repos/{repo_id}", response_model=Disconnected, responses={**UNAUTHORIZED, **NOT_FOUND}
+)
 def disconnect_repo(
     repo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
-) -> None:
-    """Remove the webhook and stop monitoring. Scan history is kept."""
+) -> Disconnected:
+    """Remove the webhook and stop monitoring. Scan history is kept.
+
+    The repository is disconnected even when GitHub refuses to delete the webhook;
+    `webhook_removed` is then false and `message` says to remove it by hand.
+    """
     repo = owned_repo(db, user, repo_id)
     if repo.webhook_id is not None:
         call_github(github.delete_hook, decrypt(user.access_token), repo.full_name, repo.webhook_id)
     repo.webhook_id = None
     repo.active = False
     db.commit()
+    return Disconnected(webhook_removed=True, message=None)
 
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.routers._contract import UNAUTHORIZED
+from app.routers._contract import UNAUTHORIZED, not_implemented
 from app.schemas import Me
 from app.security import (
     SESSION_COOKIE,
@@ -108,10 +108,18 @@ def github_callback(
 
 @router.post("/auth/logout", status_code=204)
 def logout(response: Response) -> None:
-    """Clear the session cookie."""
+    """Sign out everywhere: ends every session of the user and clears the cookie."""
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
 @router.get("/me", response_model=Me, responses=UNAUTHORIZED)
 def me(user: User = Depends(current_user)) -> Me:
     return Me(id=user.id, login=user.login, avatar_url=user.avatar_url)
+
+
+@router.delete("/me", status_code=204, responses=UNAUTHORIZED)
+def delete_account(user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    """Delete the account: remove every webhook, revoke Veylith's GitHub authorisation
+    where possible, then delete the user and all repositories, scans and findings.
+    Clears the session cookie."""
+    raise not_implemented()

@@ -165,6 +165,13 @@ class GithubRepo(BaseModel):
     connected: bool = Field(description="Already monitored by Veylith")
 
 
+class Disconnected(BaseModel):
+    """DELETE /api/repos/{id}: the repository is no longer monitored."""
+
+    webhook_removed: bool = Field(description="False when GitHub refused to delete the webhook")
+    message: str | None = Field(description="What to do by hand, when something could not be done")
+
+
 class ConnectRepo(BaseModel):
     """Body of POST /api/repos."""
 

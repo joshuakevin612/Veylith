@@ -115,7 +115,9 @@ def test_disconnect_removes_hook(client: TestClient, db: Session, fake_github: d
     user = make_user(db)
     repo = make_repo(db, user, hook_id=9)
     sign_in(client, user)
-    assert client.delete(f"/api/repos/{repo.id}").status_code == 204
+    r = client.delete(f"/api/repos/{repo.id}")
+    assert r.status_code == 200
+    assert r.json() == {"webhook_removed": True, "message": None}
     assert fake_github["deleted"] == [(FAKE_TOKEN, "octo/app", 9)]
     assert client.get("/api/repos").json() == []
     db.refresh(repo)
