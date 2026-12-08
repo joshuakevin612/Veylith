@@ -27,15 +27,16 @@ vec3 glow(vec3 col, vec2 p, vec2 at, float radius, vec3 tint, float strength) {
 vec3 scene(vec2 p, float traces) {
   vec2 uv = p / size;
   float big = max(size.x, size.y);
-  vec3 col = vec3(0.082, 0.080, 0.079);
-  col = glow(col, p, size * vec2(0.5 + 0.12 * sin(time * 0.11), -0.05), big * 0.55, vec3(0.69, 0.62, 0.57), 0.13);
-  col = glow(col, p, size * vec2(0.96, 0.55 + 0.14 * cos(time * 0.09)), big * 0.42, vec3(0.40, 0.38, 0.39), 0.25);
-  col = glow(col, p, size * vec2(0.06 + 0.08 * cos(time * 0.07), 0.95), big * 0.45, vec3(0.50, 0.37, 0.29), 0.2);
+  vec3 col = vec3(0.052, 0.050, 0.049);
+  col = glow(col, p, size * vec2(0.5 + 0.12 * sin(time * 0.11), -0.05), big * 0.55, vec3(0.69, 0.62, 0.57), 0.08);
+  col = glow(col, p, size * vec2(0.96, 0.55 + 0.14 * cos(time * 0.09)), big * 0.42, vec3(0.40, 0.38, 0.39), 0.14);
+  col = glow(col, p, size * vec2(0.06 + 0.08 * cos(time * 0.07), 0.95), big * 0.45, vec3(0.50, 0.37, 0.29), 0.12);
   vec4 base = texture2D(dim, uv);
   col += (base.rgb - col * base.a) * traces;
-  float near = smoothstep(300.0, 0.0, length(p - mouse));
-  vec4 hot = texture2D(lit, uv) * near * min(1.0, 0.1 + traces * 0.4);
+  float near = smoothstep(340.0, 0.0, length(p - mouse));
+  vec4 hot = texture2D(lit, uv) * near * min(1.0, 0.3 + traces * 0.5);
   col = col * (1.0 - hot.a) + hot.rgb;
+  col += vec3(0.69, 0.55, 0.45) * 0.07 * near * near; // warm pool of light under the pointer
   col *= 1.0 - 0.45 * smoothstep(0.45, 0.95, length(uv - 0.5));
   return col;
 }
@@ -237,8 +238,8 @@ export function LiquidGlass() {
       canvas!.width = Math.round(width * dpr);
       canvas!.height = Math.round(height * dpr);
       gl!.viewport(0, 0, canvas!.width, canvas!.height);
-      upload(0, "rgba(177,159,145,0.24)", 0);
-      upload(1, "#e0ccbc", 12);
+      upload(0, "rgba(177,159,145,0.18)", 0);
+      upload(1, "#f2dccb", 16);
       gl!.uniform2f(uSize, width, height);
       gl!.uniform1f(uDpr, canvas!.width / width);
     }
