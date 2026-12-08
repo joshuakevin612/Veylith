@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
+/* Veylith is dark only, so every `dark:` class always applies. */
+@custom-variant dark (&);
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --porcelain: #f8f4f0;
+  --taupe: #b19f91;
+  --charcoal: #48494b;
+  --onyx: #1c1c1c;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-porcelain: var(--porcelain);
+  --color-sand: #cfbcac;
+  --color-taupe: var(--taupe);
+  --color-charcoal: var(--charcoal);
+  --color-onyx: var(--onyx);
+  --color-background: var(--onyx);
+  --color-foreground: var(--porcelain);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Existing pages use zinc classes; point that scale at the Veylith palette. */
+@theme {
+  --color-zinc-50: #f8f4f0;
+  --color-zinc-100: #ede7e2;
+  --color-zinc-200: #dbd1ca;
+  --color-zinc-300: #c8bab0;
+  --color-zinc-400: #b19f91;
+  --color-zinc-500: #8d8077;
+  --color-zinc-600: #66605d;
+  --color-zinc-700: #48494b;
+  --color-zinc-800: #373738;
+  --color-zinc-900: #272727;
+  --color-zinc-950: #1c1c1c;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55)),
+    radial-gradient(ellipse 70% 55% at 50% -10%, rgba(177, 159, 145, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 100% 55%, rgba(72, 73, 75, 0.45), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(129, 105, 88, 0.22), transparent 70%),
+    var(--onyx);
+  background-attachment: fixed;
+  color: var(--porcelain);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+/* Glass card. This is the fallback look; with WebGL the refraction is drawn behind it. */
+.glass {
+  border: 1px solid rgba(177, 159, 145, 0.18);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(72, 73, 75, 0.42), rgba(28, 28, 28, 0.82) 65%);
+  backdrop-filter: blur(10px);
+}
+
+/* A soft dark halo keeps text clear of the circuit lines behind it. */
+main,
+footer {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 16px rgba(12, 12, 12, 0.95),
+    0 0 32px rgba(12, 12, 12, 0.8);
+}
+
+:is(main, footer) :is(a[class*="rounded-full"], button) {
+  text-shadow: none;
+}
+
+/* Headlines are lit like brushed champagne metal, from porcelain down to warm taupe. */
+:is(main, footer) :is(h2, h3, .metal) {
+  padding-bottom: 0.08em;
+  background: linear-gradient(172deg, #fbeee2 12%, #e2c6ae 48%, #b19080 78%, #d9c0ac 100%);
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.75));
+}
+
+html[data-gl] .glass {
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--taupe);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--taupe);
+  color: var(--onyx);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

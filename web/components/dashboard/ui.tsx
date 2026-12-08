@@ -12,7 +12,7 @@ export const SEVERITY_STYLE: Record<Severity, string> = {
   low: "bg-sky-200 text-black",
 };
 
-export const CARD = "rounded-lg border border-zinc-200 p-4 dark:border-zinc-800";
+export const CARD = "glass p-4";
 export const MUTED = "text-sm text-zinc-600 dark:text-zinc-400";
 export const BUTTON =
   "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
