@@ -5,6 +5,7 @@ import { FixDemo } from "@/components/landing/fix-demo";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Logo } from "@/components/landing/logo";
 import { ScanPrint } from "@/components/landing/scan-print";
+import { SignInLink } from "@/components/landing/sign-in-link";
 import { Wordmark } from "@/components/landing/wordmark";
 
 const PRIMARY =
@@ -50,9 +51,7 @@ export default function Home() {
           <Link href="/dashboard" className="text-taupe transition-colors hover:text-porcelain">
             Dashboard
           </Link>
-          <Link href="/login" className="text-taupe transition-colors hover:text-porcelain">
-            Sign in
-          </Link>
+          <SignInLink className="text-taupe transition-colors hover:text-porcelain">Sign in</SignInLink>
         </nav>
       </header>
 
@@ -67,9 +66,9 @@ export default function Home() {
             libraries and unsafe code, then tells you what to fix.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-            <Link href="/login" className={PRIMARY}>
+            <SignInLink className={PRIMARY}>
               Sign in with GitHub
-            </Link>
+            </SignInLink>
             <a
               href="#how"
               className="text-sm underline decoration-taupe/50 underline-offset-8 hover:decoration-porcelain"
@@ -114,9 +113,9 @@ export default function Home() {
       <footer className="flex flex-col items-center px-6 pb-32 pt-24 text-center">
         <Logo className="h-48 w-auto" />
         <h2 className={`mt-10 max-w-xl ${H2}`}>Make your next push a safer one.</h2>
-        <Link href="/login" className={`mt-10 ${PRIMARY}`}>
+        <SignInLink className={`mt-10 ${PRIMARY}`}>
           Sign in with GitHub
-        </Link>
+        </SignInLink>
       </footer>
     </>
   );
