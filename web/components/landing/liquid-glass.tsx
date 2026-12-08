@@ -36,7 +36,6 @@ vec3 scene(vec2 p, float traces) {
   float near = smoothstep(340.0, 0.0, length(p - mouse));
   vec4 hot = texture2D(lit, uv) * near * min(1.0, 0.3 + traces * 0.5);
   col = col * (1.0 - hot.a) + hot.rgb;
-  col += vec3(0.69, 0.55, 0.45) * 0.07 * near * near; // warm pool of light under the pointer
   col *= 1.0 - 0.45 * smoothstep(0.45, 0.95, length(uv - 0.5));
   return col;
 }
@@ -98,9 +97,6 @@ void main() {
     vec3 room = mix(vec3(0.10, 0.085, 0.075), vec3(0.95, 0.85, 0.76), pow(abs(sky), 2.0) * (sky > 0.0 ? 1.0 : 0.55));
     glass = mix(glass, room, fresnel * 0.75);
     glass += pow(max(dot(normal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 70.0) * 0.35 * vec3(1.0, 0.93, 0.86);
-    vec3 lamp = normalize(vec3(mouse - p, 220.0));
-    glass += pow(max(dot(normal, normalize(lamp + vec3(0.0, 0.0, 1.0))), 0.0), 40.0)
-           * slope * 0.12 * smoothstep(500.0, 0.0, length(mouse - p)) * vec3(1.0, 0.9, 0.82);
     // the polished edge itself
     glass += smoothstep(-1.4, -0.4, d) * (0.07 + 0.4 * pow(abs(sky), 3.0)) * vec3(1.0, 0.92, 0.85);
     col = mix(glass, col, smoothstep(-0.8, 0.0, d));

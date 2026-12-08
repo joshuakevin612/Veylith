@@ -1,48 +1,81 @@
-// A letter V drawn as circuit-board traces. Every path ends in a solder pad.
+// The Veylith V, traced from the brand artwork: circuit traces ending in solder pads.
 const TRACES = [
-  // the three long traces that form the V
-  "M52 102 H42 L30 90 V74 L42 62 L50 40 L62 30 H84 L96 44 V222 L164 290 H180 L238 232 V180 L260 162 V148",
-  "M90 62 L112 84 V216 L170 274 L222 222 V150 L242 130 V112 L228 100 H220",
-  "M114 58 L128 74 V210 L170 252 L208 214 V126 L194 112 V72 L212 54 V40 L200 28 H178",
-  // branches
-  "M128 98 H150",
-  "M112 84 H150",
-  "M194 130 L180 116 V100",
-  "M238 190 H254 L264 200",
-  "M96 164 H84 L76 156",
-  "M96 184 H72",
-  "M96 204 H84 L76 212",
-  "M128 164 H138 L146 156",
-  "M128 184 H150",
-  "M128 204 H138 L146 212",
-  "M146 266 L120 292 H98 L86 304 H70 L62 296",
-  "M128 248 L112 264 H82 L70 276 V282",
-  "M164 290 L150 304 H128",
+  "M820,74 L898,74 L942,141 L942,235 L812,353 L812,428 L908,618 L908,684",
+  "M775,186 L775,152 L819,106 L868,106 L906,154 L906,219 L686,421 L686,495 L790,665 L790,1080 L740,1139",
+  "M896,398 L910,429 L943,429 L970,386 L945,335 L893,335 L843,379 L843,414 L916,550",
+  "M277,411 L245,470 L192,470 L115,411 L115,338 L176,244 L321,244 L417,391 L417,992 L663,1224",
+  "M194,427 L150,387 L150,352 L196,283 L300,283 L386,409 L386,1025 L636,1256",
+  "M380,272 L435,362",
+  "M424,272 L475,358 L446,391 L446,970 L689,1198",
+  "M462,272 L514,344 L590,344",
+  "M590,373 L517,373 L476,414 L476,959 L713,1168",
+  "M590,401 L534,401 L506,429 L506,937",
+  "M718,437 L718,476 L822,661 L822,1054",
+  "M750,415 L750,453 L850,643 L850,1022",
+  "M782,391 L782,431 L880,622 L880,990",
+  "M909,719 L970,657 L1010,657 L1043,691 L1043,743",
+  "M319,650 L297,686 L317,718 L372,718",
+  "M314,749 L372,749",
+  "M372,782 L317,782 L297,815 L319,851",
+  "M573,650 L597,686 L576,718 L519,718",
+  "M576,749 L519,749",
+  "M519,782 L576,782 L597,815 L573,851",
+  "M329,1206 L268,1201 L225,1156 L225,1113 L266,1053 L351,1053 L612,1281 L654,1281 L910,1004 L910,766 L971,701 L1001,699",
+  "M255,1145 L255,1112 L281,1083 L339,1083 L428,1164",
+  "M432,1247 L402,1228 L402,1198 L448,1187 L520,1247",
 ];
 
-const PADS = TRACES.flatMap((d, index) => {
-  const points: [number, number][] = [];
-  let x = 0;
-  let y = 0;
-  for (const [, command, args] of d.matchAll(/([MLHV])([^MLHV]+)/g)) {
-    const [a, b] = args.trim().split(/\s+/).map(Number);
-    if (command === "H") x = a;
-    else if (command === "V") y = a;
-    else [x, y] = [a, b];
-    points.push([x, y]);
-  }
-  // long traces get a pad at both ends, branches only at the tip
-  return index < 3 ? [points[0], points[points.length - 1]] : [points[points.length - 1]];
-});
+const PADS = [
+  [820, 74],
+  [908, 684],
+  [775, 186],
+  [740, 1139],
+  [896, 398],
+  [916, 550],
+  [277, 411],
+  [194, 427],
+  [1001, 699],
+  [380, 272],
+  [435, 362],
+  [424, 272],
+  [689, 1198],
+  [462, 272],
+  [590, 344],
+  [590, 373],
+  [713, 1168],
+  [590, 401],
+  [506, 937],
+  [718, 437],
+  [822, 1054],
+  [750, 415],
+  [850, 1022],
+  [782, 391],
+  [880, 990],
+  [909, 719],
+  [1043, 743],
+  [319, 650],
+  [314, 749],
+  [319, 851],
+  [573, 650],
+  [576, 749],
+  [573, 851],
+  [329, 1206],
+  [255, 1145],
+  [428, 1164],
+  [432, 1247],
+  [520, 1247],
+  [663, 1224],
+  [636, 1256],
+];
 
-export function Logo({ className, weight = 5 }: { className?: string; weight?: number }) {
+export function Logo({ className, weight = 10 }: { className?: string; weight?: number }) {
   return (
-    <svg viewBox="20 18 256 296" className={className} fill="none" stroke="var(--taupe)" strokeWidth={weight} aria-hidden>
+    <svg viewBox="95 55 970 1255" className={className} fill="none" stroke="var(--taupe)" strokeWidth={weight} aria-hidden>
       {TRACES.map((d) => (
-        <path key={d} d={d} strokeLinejoin="round" />
+        <path key={d} d={d} strokeLinejoin="round" strokeLinecap="round" />
       ))}
       {PADS.map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r="5.5" fill="var(--onyx)" strokeWidth="3.5" />
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="11" fill="var(--onyx)" strokeWidth={weight * 0.8} />
       ))}
     </svg>
   );

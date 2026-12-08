@@ -33,13 +33,13 @@ export function FixDemo() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="glass flex flex-col p-7 sm:p-9">
-        <p className="font-mono text-xs text-taupe">src/auth/config.ts, line 24</p>
+        <p className="font-mono text-xs text-taupe">Example: src/auth/config.ts, line 24</p>
         <pre className="mt-5 overflow-x-auto rounded-lg bg-black/40 p-5 font-mono text-[13px] leading-7">
           <code>
             {fixed ? (
               <span className="text-porcelain">const apiKey = process.env.PAYMENT_API_KEY;</span>
             ) : (
-              <span className="bg-red-500/15 text-red-200">const apiKey = &quot;sk_live_••••••••&quot;;</span>
+              <span className="bg-taupe/25 text-sand">const apiKey = &quot;sk_live_••••••••&quot;;</span>
             )}
           </code>
         </pre>

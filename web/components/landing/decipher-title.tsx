@@ -68,7 +68,6 @@ export function DecipherTitle() {
     // 0 = cipher, 1 = resolved
     const solved = LETTERS.map((): number => (reduced ? 1 : 0));
     const mono = getComputedStyle(canvas).fontFamily;
-    let hovered: number | null = null;
     let frame = 0;
     let start = 0;
     let previous = 0;
@@ -101,10 +100,7 @@ export function DecipherTitle() {
       let busy = false;
       LETTERS.forEach((letter, i) => {
         const due = now - start >= REVEAL_START + i * REVEAL_STEP;
-        const goal = hovered === i ? 0 : due || reduced ? 1 : 0;
-        // dissolves quickly, retraces slowly
-        const step = delta / (goal ? REVEAL_MS : 280);
-        solved[i] = goal ? Math.min(1, solved[i] + step) : Math.max(0, solved[i] - step);
+        if (due || reduced) solved[i] = Math.min(1, solved[i] + delta / REVEAL_MS);
         if (solved[i] < 1) busy = true;
         const p = ease(solved[i]);
 
@@ -144,7 +140,7 @@ export function DecipherTitle() {
         ctx!.restore();
       });
 
-      if (busy || hovered !== null) schedule();
+      if (busy) schedule();
       else previous = 0;
     }
 
@@ -159,32 +155,10 @@ export function DecipherTitle() {
       schedule();
     }
 
-    function over(event: PointerEvent) {
-      if (reduced) return;
-      const rect = canvas!.getBoundingClientRect();
-      const x = ((event.clientX - rect.left) / rect.width) * VIEW_W - PAD_X;
-      const index = OFFSETS.findIndex((offset, i) => x >= offset - 11 && x < offset + LETTERS[i].width + 11);
-      hovered = index < 0 ? null : index;
-      schedule();
-    }
-
-    function leave() {
-      hovered = null;
-      schedule();
-    }
-
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
-    canvas.addEventListener("pointermove", over);
-    canvas.addEventListener("pointerdown", over);
-    canvas.addEventListener("pointerleave", leave);
-    canvas.addEventListener("pointercancel", leave);
     return () => {
       observer.disconnect();
-      canvas.removeEventListener("pointermove", over);
-      canvas.removeEventListener("pointerdown", over);
-      canvas.removeEventListener("pointerleave", leave);
-      canvas.removeEventListener("pointercancel", leave);
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -195,7 +169,7 @@ export function DecipherTitle() {
       <canvas
         ref={canvasRef}
         aria-hidden
-        className="block w-full cursor-crosshair font-mono"
+        className="block w-full font-mono"
         style={{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }}
       />
     </h1>
