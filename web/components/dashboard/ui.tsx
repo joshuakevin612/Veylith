@@ -5,17 +5,24 @@ import type { Counts, Severity } from "@/lib/api/types";
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
+// One warm scale: the more severe, the more solid the mark.
 export const SEVERITY_STYLE: Record<Severity, string> = {
-  critical: "bg-red-600 text-white",
-  high: "bg-orange-500 text-black",
-  medium: "bg-amber-300 text-black",
-  low: "bg-sky-200 text-black",
+  critical: "border-porcelain bg-porcelain text-onyx",
+  high: "border-taupe bg-taupe text-onyx",
+  medium: "border-taupe/70 bg-taupe/15 text-porcelain",
+  low: "border-taupe/30 text-sand",
 };
 
-export const CARD = "glass p-4";
-export const MUTED = "text-sm text-zinc-600 dark:text-zinc-400";
-export const BUTTON =
-  "rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900";
+// Keep the number of glass panels on a page small: lists go inside one panel as divided rows.
+export const CARD = "glass p-6 sm:p-8";
+export const LIST = "glass divide-y divide-taupe/15 overflow-hidden";
+export const MUTED = "text-sm leading-6 text-sand";
+export const H1 = "text-4xl font-semibold tracking-[-0.035em] sm:text-6xl";
+export const H2 = "text-2xl font-semibold tracking-tight sm:text-3xl";
+const PILL = "inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-40";
+export const BUTTON = `${PILL} border border-taupe/30 hover:border-taupe hover:bg-taupe/10`;
+export const PRIMARY = `${PILL} bg-porcelain text-onyx hover:bg-zinc-300`;
+export const FIELD = "h-9 rounded-lg border border-taupe/30 bg-onyx px-3 text-sm";
 
 export function grade(score: number) {
   if (score >= 90) return "A";
@@ -26,28 +33,31 @@ export function grade(score: number) {
 }
 
 export function ScoreGauge({ score, size = 96 }: { score: number | null; size?: number }) {
-  const colour = score === null ? "#a1a1aa" : score >= 80 ? "#10b981" : score >= 60 ? "#f59e0b" : "#ef4444";
   const label = score === null ? "Not scanned yet" : `Score ${score} of 100, grade ${grade(score)}`;
   return (
-    <svg viewBox="0 0 36 36" width={size} height={size} role="img" aria-label={label} className="shrink-0">
-      <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="3" />
-      <circle
-        cx="18" cy="18" r="15.9" fill="none" stroke={colour} strokeWidth="3"
-        strokeDasharray={`${score ?? 0} 100`} transform="rotate(-90 18 18)"
-      />
-      <text x="18" y="19" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor">
-        {score === null ? "–" : grade(score)}
+    <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label={label} className="shrink-0">
+      <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(177,159,145,0.18)" strokeWidth="5" />
+      {score !== null && (
+        <circle
+          className="gauge" cx="60" cy="60" r="52" fill="none" stroke="var(--porcelain)" strokeWidth="5"
+          strokeLinecap="round" pathLength={100} strokeDasharray={`${score} 100`} transform="rotate(-90 60 60)"
+        />
+      )}
+      <text x="60" y={size >= 80 ? 68 : 73} textAnchor="middle" fontSize={size >= 80 ? 32 : 40} fontWeight="300" fill="var(--porcelain)">
+        {score ?? "–"}
       </text>
-      <text x="18" y="26" textAnchor="middle" fontSize="5" fill="currentColor">
-        {score ?? ""}
-      </text>
+      {score !== null && size >= 80 && (
+        <text x="60" y="88" textAnchor="middle" fontSize="13" fill="var(--color-sand)">
+          Grade {grade(score)}
+        </text>
+      )}
     </svg>
   );
 }
 
 export function SeverityBadge({ severity, count }: { severity: Severity; count?: number }) {
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${SEVERITY_STYLE[severity]}`}>
+    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${SEVERITY_STYLE[severity]}`}>
       {count === undefined ? severity : `${count} ${severity}`}
     </span>
   );
@@ -65,8 +75,8 @@ export function CountBadges({ counts }: { counts: Counts }) {
 
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className={`${CARD} flex flex-col items-center gap-2 py-10 text-center`}>
-      <p className="font-medium">{title}</p>
+    <div className={`${CARD} flex flex-col items-center gap-3 py-14 text-center`}>
+      <p className="text-2xl font-semibold tracking-tight">{title}</p>
       {children}
     </div>
   );
@@ -75,7 +85,7 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 export function Loading() {
   return (
     <div role="status" aria-label="Loading" className="flex flex-col gap-3">
-      {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />)}
+      {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-taupe/10" />)}
     </div>
   );
 }

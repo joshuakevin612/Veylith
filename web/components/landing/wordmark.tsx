@@ -10,7 +10,7 @@ export function Wordmark({ className }: { className?: string }) {
       aria-label="Veylith"
       fill="none"
       stroke="var(--taupe)"
-      strokeWidth="5"
+      strokeWidth="4"
       strokeLinejoin="round"
     >
       {LETTERS.map((letter, i) => (
@@ -18,10 +18,11 @@ export function Wordmark({ className }: { className?: string }) {
           {letter.traces.map((trace, j) => (
             <path key={j} d={`M${trace.join(" L")}`} />
           ))}
-          {letter.traces.map((trace, j) => {
-            const [x, y] = trace[trace.length - 1];
-            return <circle key={j} cx={x} cy={y} r="5" fill="var(--onyx)" strokeWidth="3.5" />;
-          })}
+          {letter.traces
+            .flatMap((trace) => [trace[0], trace[trace.length - 1]])
+            .map(([x, y], j) => (
+              <circle key={j} cx={x} cy={y} r="3.8" fill="var(--onyx)" strokeWidth="3" />
+            ))}
         </g>
       ))}
     </svg>

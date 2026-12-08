@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 
+import { toast } from "@/components/feedback";
+
 import { triage } from "@/lib/api/client";
 import type { Confidence, Finding, FindingState, ScannerName, Severity, TriageStatus } from "@/lib/api/types";
 
-import { BUTTON, CARD, MUTED, Notice, SEVERITIES, SeverityBadge } from "./ui";
+import { BUTTON, FIELD, H2, LIST, MUTED, Notice, SEVERITIES, SeverityBadge } from "./ui";
 
 const SCANNERS: ScannerName[] = ["secrets", "deps", "sast"];
 const STATES: FindingState[] = ["new", "existing", "fixed"];
@@ -16,10 +18,10 @@ function Select<T extends string>({ label, value, options, onChange }: {
   label: string; value: T | ""; options: T[]; onChange: (v: T | "") => void;
 }) {
   return (
-    <label className="flex items-center gap-1.5 text-sm">
+    <label className="flex flex-col gap-1.5 text-sm text-taupe">
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value as T | "")}
-        className="rounded-md border border-zinc-300 bg-background px-2 py-1 dark:border-zinc-700">
+        className={`${FIELD} w-full capitalize text-porcelain`}>
         <option value="">All</option>
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -107,12 +109,12 @@ function Group({ findings, repo, sha, disabled, decide }: {
   const title = first.scanner === "deps" && advisories > 1 ? `${first.snippet}: ${advisories} advisories` : first.title;
 
   return (
-    <details className={CARD}>
-      <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+    <details className="group px-6 py-5 open:bg-taupe/5">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2">
         <SeverityBadge severity={first.severity} />
         <span className="font-medium break-words">{title}</span>
         <span className={`${MUTED} ml-auto`}>
-          {single ? first.state : added > 0 && `${added} new`}
+          {single ? first.state !== "existing" && first.state : added > 0 && `${added} new`}
           {single && first.triage && ` · ${TRIAGE_LABEL[first.triage.status]}`}
         </span>
         <span className={`${MUTED} w-full break-all`}>
@@ -121,7 +123,7 @@ function Group({ findings, repo, sha, disabled, decide }: {
             : `${places.length} places in ${files} ${files === 1 ? "file" : "files"}`}
         </span>
       </summary>
-      <div className="mt-3 flex flex-col gap-3">
+      <div className="mt-5 flex flex-col gap-4 border-t border-taupe/15 pt-5">
         <p className="text-sm"><strong>How to fix:</strong> {advice(findings)}</p>
         {places.length > 1 && (
           <>
@@ -146,10 +148,10 @@ function Group({ findings, repo, sha, disabled, decide }: {
             </div>
           </>
         )}
-        <pre className="overflow-x-auto rounded bg-zinc-100 p-3 text-sm dark:bg-zinc-900">{here[0].snippet}</pre>
+        <pre className="overflow-x-auto rounded-lg bg-black/40 p-4 text-sm">{here[0].snippet}</pre>
         {here.map((f) => (
           <p key={f.id} className={MUTED}>
-            {here.length > 1 && `${f.title} · `}Rule {f.rule_id} · {f.scanner} scanner · {f.confidence} confidence
+            {here.length > 1 && `${f.title} · `}{f.confidence} confidence
             {f.triage && ` · ${TRIAGE_LABEL[f.triage.status]}`}
           </p>
         ))}
@@ -187,6 +189,7 @@ export function Findings({ findings, repoId, repo, sha, onChange }: {
     setError("");
     try {
       await triage(repoId, chosen.map((f) => f.id), status);
+      toast(status === "ignored" ? "Ignored" : status ? "Marked as false positive" : "Restored");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -196,21 +199,23 @@ export function Findings({ findings, repoId, repo, sha, onChange }: {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-lg font-semibold">Findings ({shown.length})</h2>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className={H2}>Findings ({shown.length})</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-taupe" checked={showTriaged} onChange={(e) => setShowTriaged(e.target.checked)} />
+          Show triaged
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Select label="Severity" value={severity} options={SEVERITIES} onChange={setSeverity} />
         <Select label="Scanner" value={scanner} options={SCANNERS} onChange={setScanner} />
         <Select label="State" value={state} options={STATES} onChange={setState} />
         <Select label="Confidence" value={confidence} options={CONFIDENCES} onChange={setConfidence} />
-        <label className="flex items-center gap-1.5 text-sm">
-          <input type="checkbox" checked={showTriaged} onChange={(e) => setShowTriaged(e.target.checked)} />
-          Show triaged
-        </label>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-porcelain">{error}</p>}
       {shown.length === 0 && <Notice title="No findings match" />}
-      <ul className="flex flex-col gap-2">
+      <ul className={shown.length ? LIST : "hidden"}>
         {group(shown).map(([key, members]) => (
           <li key={key}>
             <Group findings={members} repo={repo} sha={sha} disabled={saving} decide={decide} />
