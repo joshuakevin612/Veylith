@@ -164,8 +164,7 @@ export function DecipherTitle() {
   }, []);
 
   return (
-    <h1 className="w-full max-w-3xl">
-      <span className="sr-only">Veylith</span>
+    <h1 aria-label="Veylith" className="w-full max-w-3xl">
       <canvas
         ref={canvasRef}
         aria-hidden

@@ -72,12 +72,12 @@ footer {
     0 0 32px rgba(12, 12, 12, 0.8);
 }
 
-:is(main, footer) :is(a[class*="rounded-full"], button) {
+:is(main, footer) :is(a[class*="rounded"], button) {
   text-shadow: none;
 }
 
 /* Headlines are lit like brushed champagne metal, from porcelain down to warm taupe. */
-:is(main, footer) :is(h1, h2, h3, .metal) {
+:is(main, footer) :is(h1:not([aria-label]), h2, h3, .metal) {
   padding-bottom: 0.08em;
   background: linear-gradient(172deg, #fbeee2 12%, #e2c6ae 48%, #b19080 78%, #d9c0ac 100%);
   background-clip: text;

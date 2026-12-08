@@ -15,6 +15,19 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Sign-in cookies belong to one address, and GitHub sends people back to the API's WEB_URL.
+  // Visitors on the other production address are moved there, or sign-in fails.
+  // Keep this in step with WEB_URL on Render. Webhooks are left alone.
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/webhooks).*)",
+        has: [{ type: "host", value: "veylith-eta.vercel.app" }],
+        destination: "https://veylith-jxshua-kevin.vercel.app/:path",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
   },
